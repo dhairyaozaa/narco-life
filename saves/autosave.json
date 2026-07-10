@@ -1,0 +1,134 @@
+{
+  "name": "jnvi",
+  "difficulty": "hard",
+  "day": 7,
+  "month": 1,
+  "year": 1,
+  "heat": 7,
+  "wanted_level": 0,
+  "total_profit": 1040,
+  "total_trades": 2,
+  "total_kills": 0,
+  "cities_visited": [
+    9,
+    27
+  ],
+  "warehouses": [],
+  "bank_balance": 0,
+  "bank_debt": 100000,
+  "alive": false,
+  "current_city_id": 27,
+  "last_event_week": 2,
+  "character_stats": {
+    "trade": 10,
+    "travel": 15,
+    "attack": 20,
+    "defense": 15
+  },
+  "character_background": "Street Urchin",
+  "character_perks": [
+    "Iron Stomach"
+  ],
+  "active_missions": [],
+  "ship": {
+    "name": "The Wanderer",
+    "cargo_capacity": 30,
+    "fuel_capacity": 32,
+    "speed": 3,
+    "armor": 10,
+    "hp": 100,
+    "max_hp": 100,
+    "upgrades": {},
+    "hidden_capacity": 0,
+    "radar": 0,
+    "autorepair": 0,
+    "morale_bonus": 0
+  },
+  "inventory": {
+    "money": 18676,
+    "cargo": {
+      "Rice": 5,
+      "Salt": 3,
+      "Ivory": 9
+    },
+    "ammo": {
+      "9mm Rounds": 8
+    },
+    "equipped_weapon": 0,
+    "weapons": [
+      {
+        "name": "Cheap 9mm",
+        "current_ammo": 4,
+        "condition": 0.7
+      },
+      {
+        "name": "Cheap 9mm",
+        "current_ammo": 8,
+        "condition": 1.0
+      }
+    ]
+  },
+  "skills": {
+    "negotiation": 15,
+    "intimidation": 9,
+    "smuggling": 7,
+    "navigation": 22,
+    "engineering": 8,
+    "leadership": 15,
+    "combat": 15,
+    "business": 15,
+    "stealth": 8,
+    "luck": 5
+  },
+  "reputation": {
+    "citizens": 0,
+    "police": 0,
+    "government": 0,
+    "pirates": 0,
+    "merchants": 0,
+    "factions": {}
+  },
+  "crew": [
+    {
+      "name": "Ingrid Pike",
+      "role": "Mercenary",
+      "skill": 34,
+      "morale": 71,
+      "salary": 11,
+      "loyalty": 44,
+      "experience": 24,
+      "hp": 100,
+      "max_hp": 100,
+      "traits": [
+        "Calm",
+        "Deceitful"
+      ],
+      "in_combat": false
+    },
+    {
+      "name": "Mei Pike",
+      "role": "Engineer",
+      "skill": 51,
+      "morale": 71,
+      "salary": 20,
+      "loyalty": 32,
+      "experience": 34,
+      "hp": 100,
+      "max_hp": 100,
+      "traits": [
+        "Honest",
+        "Calm"
+      ],
+      "in_combat": false
+    }
+  ],
+  "metadata": {
+    "player_name": "jnvi",
+    "day": 7,
+    "month": 1,
+    "year": 1,
+    "money": 18676,
+    "difficulty": "hard",
+    "alive": false
+  }
+}

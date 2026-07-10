@@ -1,0 +1,184 @@
+/* ═══════════════════════════════════════════════════════════════
+   NARCO LIFE — Futuristic Dark Theme
+   ═══════════════════════════════════════════════════════════════ */
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600;700&family=Orbitron:wght@400;500;600;700;800;900&display=swap');
+
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#0a0e17;--bg2:#111827;--bg3:#1a2332;--bg4:#243044;
+  --cyan:#00f0ff;--cyan2:#00c8d6;--red:#ff2d55;--green:#00ff88;
+  --yellow:#ffd600;--purple:#b388ff;--orange:#ff9100;
+  --text:#e0e6ed;--text2:#8899aa;--text3:#556677;
+  --glow:0 0 10px rgba(0,240,255,.3);
+  --glow-red:0 0 10px rgba(255,45,85,.3);
+  --glow-green:0 0 10px rgba(0,255,136,.3);
+  --border:1px solid rgba(0,240,255,.15);
+  --radius:8px;
+}
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:'JetBrains Mono',monospace;font-size:13px;overflow:hidden}
+h1,h2,h3,h4,.title-font{font-family:'Orbitron',sans-serif}
+
+/* ─── Scrollbar ─── */
+::-webkit-scrollbar{width:6px}
+::-webkit-scrollbar-track{background:var(--bg2)}
+::-webkit-scrollbar-thumb{background:var(--cyan2);border-radius:3px}
+
+/* ─── Layout ─── */
+#app{display:flex;flex-direction:column;height:100vh}
+#top-bar{background:var(--bg2);border-bottom:var(--border);padding:6px 16px;display:flex;align-items:center;gap:24px;min-height:42px;flex-shrink:0}
+#main{display:flex;flex:1;overflow:hidden}
+#sidebar{width:220px;background:var(--bg2);border-right:var(--border);overflow-y:auto;flex-shrink:0;padding:8px 0}
+#content{flex:1;overflow-y:auto;padding:20px;position:relative}
+#log-bar{background:var(--bg2);border-top:var(--border);padding:6px 16px;max-height:90px;overflow-y:auto;font-size:11px;color:var(--text2);flex-shrink:0}
+
+/* ─── Neon Text ─── */
+.neon{color:var(--cyan);text-shadow:var(--glow)}
+.neon-red{color:var(--red);text-shadow:var(--glow-red)}
+.neon-green{color:var(--green);text-shadow:var(--glow-green)}
+.title-font{letter-spacing:2px}
+
+/* ─── Status Bar ─── */
+.stat{display:flex;align-items:center;gap:6px;font-size:12px}
+.stat-label{color:var(--text2);font-size:10px;text-transform:uppercase;letter-spacing:1px}
+.stat-val{font-weight:600}
+.bar{height:8px;background:var(--bg);border-radius:4px;overflow:hidden;min-width:80px;border:1px solid rgba(255,255,255,.05)}
+.bar-fill{height:100%;border-radius:4px;transition:width .5s ease}
+.bar-cyan .bar-fill{background:linear-gradient(90deg,var(--cyan2),var(--cyan))}
+.bar-green .bar-fill{background:linear-gradient(90deg,#00cc6a,var(--green))}
+.bar-red .bar-fill{background:linear-gradient(90deg,#cc2244,var(--red))}
+.bar-yellow .bar-fill{background:linear-gradient(90deg,#cc9900,var(--yellow))}
+
+/* ─── Sidebar ─── */
+.side-item{display:block;padding:8px 16px;color:var(--text2);cursor:pointer;transition:all .15s;border-left:3px solid transparent;font-size:12px;text-decoration:none}
+.side-item:hover{background:rgba(0,240,255,.05);color:var(--text);border-left-color:var(--cyan)}
+.side-item.active{background:rgba(0,240,255,.08);color:var(--cyan);border-left-color:var(--cyan);font-weight:600}
+.side-item .icon{margin-right:8px;width:18px;text-align:center;display:inline-block}
+
+/* ─── Cards ─── */
+.card{background:var(--bg3);border:var(--border);border-radius:var(--radius);padding:16px;margin-bottom:12px;transition:all .2s}
+.card:hover{border-color:rgba(0,240,255,.3);box-shadow:var(--glow)}
+.card-header{font-family:'Orbitron',sans-serif;font-size:13px;color:var(--cyan);margin-bottom:10px;letter-spacing:1px}
+.card-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+
+/* ─── Buttons ─── */
+.btn{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border:1px solid var(--cyan);background:rgba(0,240,255,.08);color:var(--cyan);border-radius:var(--radius);cursor:pointer;font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:500;transition:all .2s;text-transform:uppercase;letter-spacing:1px}
+.btn:hover{background:rgba(0,240,255,.15);box-shadow:var(--glow);transform:translateY(-1px)}
+.btn:active{transform:translateY(0)}
+.btn:disabled{opacity:.4;cursor:not-allowed;transform:none}
+.btn-red{border-color:var(--red);color:var(--red);background:rgba(255,45,85,.08)}
+.btn-red:hover{background:rgba(255,45,85,.15);box-shadow:var(--glow-red)}
+.btn-green{border-color:var(--green);color:var(--green);background:rgba(0,255,136,.08)}
+.btn-green:hover{background:rgba(0,255,136,.15);box-shadow:var(--glow-green)}
+.btn-yellow{border-color:var(--yellow);color:var(--yellow);background:rgba(255,214,0,.08)}
+.btn-sm{padding:4px 10px;font-size:11px}
+
+/* ─── Table ─── */
+.tbl{width:100%;border-collapse:collapse;font-size:12px}
+.tbl th{text-align:left;padding:8px 10px;color:var(--cyan);font-weight:600;border-bottom:2px solid rgba(0,240,255,.2);font-size:11px;text-transform:uppercase;letter-spacing:1px;position:sticky;top:0;background:var(--bg3);z-index:1}
+.tbl td{padding:6px 10px;border-bottom:1px solid rgba(255,255,255,.03)}
+.tbl tr:hover td{background:rgba(0,240,255,.03)}
+.tbl .cheap{color:var(--green)}
+.tbl .expensive{color:var(--red)}
+.tbl .illegal{color:var(--red);font-weight:600}
+
+/* ─── Modal ─── */
+.modal-overlay{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.7);backdrop-filter:blur(4px);z-index:100;display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity .3s}
+.modal-overlay.show{opacity:1;pointer-events:all}
+.modal{background:var(--bg2);border:1px solid var(--cyan);border-radius:12px;padding:24px;max-width:600px;width:90%;max-height:80vh;overflow-y:auto;box-shadow:0 0 40px rgba(0,240,255,.15);transform:scale(.95);transition:transform .3s}
+.modal-overlay.show .modal{transform:scale(1)}
+.modal-title{font-family:'Orbitron',sans-serif;color:var(--cyan);font-size:16px;margin-bottom:16px;letter-spacing:2px}
+
+/* ─── Input ─── */
+.input{background:var(--bg);border:1px solid rgba(0,240,255,.2);color:var(--text);padding:8px 12px;border-radius:var(--radius);font-family:'JetBrains Mono',monospace;font-size:12px;width:100%;outline:none;transition:border-color .2s}
+.input:focus{border-color:var(--cyan);box-shadow:var(--glow)}
+select.input{cursor:pointer}
+
+/* ─── Animations ─── */
+@keyframes fadeIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}
+@keyframes glow-pulse{0%,100%{box-shadow:0 0 5px rgba(0,240,255,.2)}50%{box-shadow:0 0 20px rgba(0,240,255,.4)}}
+@keyframes scan-line{0%{top:-2px}100%{top:100%}}
+@keyframes slide-in{from{opacity:0;transform:translateX(-20px)}to{opacity:1;transform:translateX(0)}}
+.animate-in{animation:fadeIn .4s ease forwards}
+.animate-slide{animation:slide-in .3s ease forwards}
+.pulse{animation:pulse 2s ease infinite}
+.glow-box{animation:glow-pulse 3s ease infinite}
+
+/* ─── Title Screen ─── */
+#title-screen{position:fixed;top:0;left:0;right:0;bottom:0;background:var(--bg);z-index:200;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden}
+#title-screen::before{content:'';position:absolute;top:0;left:0;right:0;bottom:0;background:radial-gradient(ellipse at 20% 50%,rgba(0,240,255,.03) 0%,transparent 50%),radial-gradient(ellipse at 80% 50%,rgba(255,45,85,.03) 0%,transparent 50%)}
+.title-art{font-family:'Orbitron',sans-serif;font-size:48px;font-weight:900;color:var(--cyan);text-shadow:0 0 30px rgba(0,240,255,.5),0 0 60px rgba(0,240,255,.2);letter-spacing:8px;margin-bottom:8px;position:relative;z-index:1}
+.title-sub{font-size:14px;color:var(--red);letter-spacing:12px;margin-bottom:40px;position:relative;z-index:1}
+.title-tagline{color:var(--text2);font-style:italic;margin-bottom:40px;position:relative;z-index:1;font-size:13px}
+.title-menu{display:flex;flex-direction:column;gap:12px;position:relative;z-index:1}
+.title-btn{padding:12px 40px;background:transparent;border:1px solid rgba(0,240,255,.3);color:var(--cyan);font-family:'Orbitron',sans-serif;font-size:14px;letter-spacing:3px;cursor:pointer;transition:all .3s;border-radius:4px;min-width:250px;text-align:center}
+.title-btn:hover{background:rgba(0,240,255,.1);border-color:var(--cyan);box-shadow:0 0 20px rgba(0,240,255,.2);transform:scale(1.02)}
+.scan-line{position:absolute;width:100%;height:2px;background:linear-gradient(90deg,transparent,rgba(0,240,255,.1),transparent);animation:scan-line 4s linear infinite;z-index:1}
+
+/* ─── Combat ─── */
+.combat-enemy{padding:8px;border-left:3px solid var(--red);margin-bottom:6px;background:rgba(255,45,85,.03)}
+.combat-log{max-height:150px;overflow-y:auto;background:var(--bg);border-radius:var(--radius);padding:8px;font-size:11px;line-height:1.6}
+.combat-log .hit{color:var(--green)}
+.combat-log .miss{color:var(--text3)}
+.combat-log .crit{color:var(--yellow);font-weight:700}
+.combat-log .dmg{color:var(--red)}
+
+/* ─── Filter/Sort Pills ─── */
+.pill{display:inline-block;padding:3px 10px;border-radius:12px;font-size:11px;cursor:pointer;border:1px solid rgba(255,255,255,.1);color:var(--text2);transition:all .15s;margin:2px}
+.pill:hover{border-color:var(--cyan);color:var(--text)}
+.pill.active{background:rgba(0,240,255,.15);border-color:var(--cyan);color:var(--cyan)}
+
+/* ─── Tags ─── */
+.tag{display:inline-block;padding:2px 8px;border-radius:4px;font-size:10px;font-weight:600}
+.tag-legal{background:rgba(0,255,136,.15);color:var(--green)}
+.tag-illegal{background:rgba(255,45,85,.15);color:var(--red)}
+
+/* ─── Misc ─── */
+.divider{height:1px;background:rgba(0,240,255,.1);margin:12px 0}
+.text-center{text-align:center}
+.mt-1{margin-top:8px}.mt-2{margin-top:16px}.mt-3{margin-top:24px}
+.mb-1{margin-bottom:8px}.mb-2{margin-bottom:16px}
+.flex{display:flex}.flex-between{justify-content:space-between}.flex-center{align-items:center}.gap-1{gap:8px}.gap-2{gap:16px}
+.hidden{display:none!important}
+
+/* ─── Transition ─── */
+#transition{position:fixed;top:0;left:0;right:0;bottom:0;background:var(--bg);z-index:150;display:flex;align-items:center;justify-content:center;pointer-events:none;opacity:0;transition:opacity .3s}
+#transition.show{opacity:1;pointer-events:all}
+
+/* ─── Crime Mini-Games ─── */
+.minigame-timer{display:inline-block;padding:4px 12px;background:var(--bg);border-radius:4px;font-size:12px;color:var(--yellow);border:1px solid var(--yellow)}
+.minigame-score{display:inline-block;padding:4px 12px;background:var(--bg);border-radius:4px;font-size:12px;color:var(--green);border:1px solid var(--green)}
+.minigame-zone{position:relative;height:60px;background:var(--bg);border-radius:8px;margin:16px 0;overflow:hidden;border:1px solid rgba(255,255,255,.1)}
+.minigame-zone .target{position:absolute;height:100%;background:rgba(0,255,136,.15);border:2px solid var(--green)}
+.minigame-zone .cursor{position:absolute;width:4px;height:100%;background:var(--red);transition:left .03s linear}
+.minigame-grid{display:grid;gap:4px;margin:16px 0}
+.minigame-grid .cell{padding:12px;background:var(--bg3);border:2px solid rgba(255,255,255,.1);border-radius:4px;text-align:center;cursor:pointer;transition:all .2s;font-size:16px}
+.minigame-grid .cell:hover{border-color:var(--cyan);background:rgba(0,240,255,.1)}
+.minigame-grid .cell.active{border-color:var(--green);background:rgba(0,255,136,.15)}
+.minigame-grid .cell.correct{border-color:var(--green);background:rgba(0,255,136,.2)}
+.minigame-grid .cell.wrong{border-color:var(--red);background:rgba(255,45,85,.2)}
+.minigame-dialogue{padding:16px;background:var(--bg);border-radius:8px;border-left:4px solid var(--yellow);margin:16px 0;font-size:14px;line-height:1.6}
+.minigame-dialogue::before{content:'"';color:var(--yellow);font-size:24px}
+.minigame-dialogue::after{content:'"';color:var(--yellow);font-size:24px}
+.minigame-result{margin-top:16px;padding:12px;border-radius:8px;font-size:14px;text-align:center}
+.minigame-result.success{background:rgba(0,255,136,.1);border:1px solid var(--green);color:var(--green)}
+.minigame-result.fail{background:rgba(255,45,85,.1);border:1px solid var(--red);color:var(--red)}
+.minigame-log{max-height:100px;overflow-y:auto;background:var(--bg);border-radius:4px;padding:8px;font-size:11px;line-height:1.5}
+.minigame-log .hit{color:var(--green)}
+.minigame-log .dmg{color:var(--red)}
+.minigame-log .miss{color:var(--text3)}
+.minigame-log .crit{color:var(--yellow);font-weight:700}
+.minigame-stealth{position:relative;height:120px;background:var(--bg);border-radius:8px;margin:16px 0;overflow:hidden}
+.minigame-stealth .player{position:absolute;width:24px;height:24px;background:var(--cyan);border-radius:50%;transition:left .2s;top:48px;z-index:2}
+.minigame-stealth .guard{position:absolute;width:32px;height:32px;background:rgba(255,45,85,.3);border:2px solid var(--red);border-radius:4px;transition:left .3s;z-index:1}
+.minigame-stealth .guard .vision{position:absolute;width:40px;height:100%;background:rgba(255,45,85,.1);left:-20px}
+.minigame-stealth .cargo{position:absolute;right:0;width:32px;height:24px;background:rgba(0,255,136,.3);border:2px solid var(--green);border-radius:4px;top:48px}
+
+/* ─── Responsive ─── */
+@media(max-width:768px){
+  #sidebar{width:50px;overflow:hidden}
+  .side-item span{display:none}
+  .side-item .icon{margin:0}
+  #top-bar{gap:12px;font-size:11px;flex-wrap:wrap}
+  .stat .stat-label{display:none}
+}

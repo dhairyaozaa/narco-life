@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NARCO LIFE — Terminal Trading RPG</title>
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+<div id="app">
+  <!-- Title Screen -->
+  <div id="title-screen">
+    <div class="scan-line"></div>
+    <div class="title-art">NARCO LIFE</div>
+    <div class="title-sub">TERMINAL TRADING RPG</div>
+    <div class="title-tagline">Every bullet costs a fortune. Every deal could be your last.</div>
+    <div class="title-menu">
+      <button class="title-btn" onclick="G.newGame()">NEW GAME</button>
+      <button class="title-btn" onclick="loadGame()">CONTINUE</button>
+      <button class="title-btn" onclick="G.showHelp()">HOW TO PLAY</button>
+    </div>
+    <div style="position:absolute;bottom:20px;color:var(--text3);font-size:11px;z-index:1">v2.0 — Split Architecture</div>
+  </div>
+
+  <!-- Game UI -->
+  <div id="top-bar" class="hidden">
+    <div class="stat"><span class="stat-label">Trader</span><span class="stat-val neon" id="s-name">—</span></div>
+    <div class="stat"><span class="stat-label">Cash</span><span class="stat-val neon-green" id="s-money">$0</span></div>
+    <div class="stat"><span class="stat-label">Cargo</span><span class="stat-val" id="s-cargo">0/0</span></div>
+    <div class="stat"><span class="stat-label">Fuel</span><div class="bar bar-cyan" style="width:70px"><div class="bar-fill" id="s-fuel" style="width:0%"></div></div></div>
+    <div class="stat"><span class="stat-label">Hull</span><div class="bar bar-green" style="width:70px"><div class="bar-fill" id="s-hp" style="width:0%"></div></div></div>
+    <div class="stat"><span class="stat-label">Heat</span><div class="bar bar-red" style="width:70px"><div class="bar-fill" id="s-heat" style="width:0%"></div></div></div>
+    <div class="stat"><span class="stat-label">Day</span><span class="stat-val" id="s-day">1</span></div>
+    <div class="stat"><span class="stat-label">Wanted</span><span class="stat-val" id="s-wanted" style="color:var(--yellow)"></span></div>
+  </div>
+
+  <div id="main" class="hidden">
+    <div id="sidebar"></div>
+    <div id="content"></div>
+  </div>
+
+  <div id="log-bar" class="hidden"></div>
+</div>
+
+<!-- Modal -->
+<div class="modal-overlay" id="modal" onclick="if(event.target===this)G.closeModal()">
+  <div class="modal" id="modal-inner"></div>
+</div>
+
+<!-- Transition -->
+<div id="transition"><div class="neon title-font" style="font-size:24px;letter-spacing:6px" id="trans-text"></div></div>
+
+<!-- Scripts - load order matters -->
+<script src="js/data.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/actions.js"></script>
+<script src="js/minigames.js"></script>
+<script src="js/extra-screens.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>
