@@ -106,6 +106,11 @@ function renderCity(){
   // Get enforcement response and wanted status
   const enforcement=getEnforcementResponse();
   const wanted=getWantedStatus();
+  // Police raid check for wanted level
+  if(p.wanted>=2&&Math.random()<0.1*p.wanted&&typeof startPoliceQTE==='function'){
+    addLog("Police raid! Quick, evade!","dmg");
+    startPoliceQTE();
+  }
   return`<div class="animate-in">
     ${enforcement.desc?`<div class="card" style="border-color:var(--red);background:rgba(255,45,85,.05)">
       <div style="font-size:11px;color:var(--red);font-weight:600">🚨 ENFORCEMENT: ${enforcement.desc}</div>
@@ -201,7 +206,7 @@ function renderMarket(){
           <td class="${cls}" style="font-size:11px">$${fmt(buy)}</td>
           <td style="color:var(--green);font-size:11px">$${fmt(sell)}</td>
           <td>${sk} ${own}</td>
-          <td><button class="btn btn-sm" onclick="buyProduct('${pr.n}')">B</button>
+          <td><button class="btn btn-sm" onclick="buyProduct('${pr.n}')" ${p.cash<calcBuy(c,pr.n)?'disabled style="opacity:.4"':''}>B</button>
           ${own?`<button class="btn btn-sm btn-green" onclick="sellProduct('${pr.n}')">S</button>`:''}</td>
         </tr>`;
       }).join('')}
@@ -235,7 +240,7 @@ function renderBlackMarket(){
           <td class="illegal" style="font-size:11px">${pr.n}</td>
           <td style="font-size:11px">$${fmt(buy)}</td><td style="color:var(--green);font-size:11px">$${fmt(sell)}</td>
           <td style="font-size:11px">${risk}</td><td>${own}</td>
-          <td><button class="btn btn-sm" onclick="buyProduct('${pr.n}',true)">B</button>
+          <td><button class="btn btn-sm" onclick="buyProduct('${pr.n}',true)" ${p.cash<calcBuy(c,pr.n)?'disabled style="opacity:.4"':''}>B</button>
           ${own?`<button class="btn btn-sm btn-green" onclick="sellProduct('${pr.n}',true)">S</button>`:''}</td>
         </tr>`;
       }).join('')}
@@ -372,6 +377,11 @@ function renderShip(){
         </div>
       </div>`;
     }).join('')}
+    </div>
+    <div class="card mt-2">
+      <div class="card-header">REFUEL</div>
+      <div style="font-size:12px">Fuel: ${p.fuel}/${p.fuelMax} - Price: $${fmt(G.world[p.currentCity].fuel||40)}/unit</div>
+      <button class="btn btn-sm btn-cyan mt-1" onclick="refuelShip()" ${p.fuel>=p.fuelMax?'disabled style="opacity:.5"':''}>Refuel</button>
     </div>
     <div class="card mt-2">
       <div class="card-header">REPAIR</div>
@@ -657,7 +667,7 @@ function renderQTE(){
   return`<div class="animate-in">
     <div class="card" style="border-color:var(--red)">
       <div class="card-header neon-red" style="font-size:18px">🚨 POLICE ENCOUNTER!</div>
-      <div style="font-size:11px;color:var(--red);margin-bottom:8px">⚠ You cannot shoot — only bribe, run, or surrender!</div>
+      <div style="font-size:11px;color:var(--red);margin-bottom:8px">⚠ Use your weapon wisely! Shooting increases your wanted level!</div>
       <div id="qte-content"></div>
     </div>
   </div>`;
@@ -724,6 +734,180 @@ G.showHelp=function(){
 // ═══════════════════════════════════════════════════════════════
 // NEW GAME FLOW
 // ═══════════════════════════════════════════════════════════════
+// ─── VISUAL CHARACTER CREATOR ──────────────────────────────
+G.showCharacterCreator=function(){
+  const overlay=document.createElement('div');
+  overlay.id='char-creator';
+  overlay.style.cssText='position:fixed;top:0;left:0;right:0;bottom:0;background:var(--bg);z-index:300;padding:20px;overflow-y:auto';
+  overlay.innerHTML=renderCharCreator();
+  document.body.appendChild(overlay);
+};
+
+function renderCharCreator(){
+  const state=G.charCreator||{step:'name',name:'',bg:null,stats:{trade:10,travel:10,attack:10,defense:10},points:20,perkPoints:3,perks:[],diff:'normal'};
+  G.charCreator=state;
+  
+  if(state.step==='name'){
+    return `<div class="animate-in" style="max-width:500px;margin:60px auto;text-align:center">
+      <div class="title-art" style="font-size:28px;margin-bottom:20px">⚡ NARCO LIFE</div>
+      <div class="card glow-box" style="border-color:var(--cyan)">
+        <div class="card-header" style="font-size:16px">CHARACTER CREATION</div>
+        <div style="margin:20px 0">
+          <label style="font-size:12px;color:var(--text2);display:block;margin-bottom:8px">ENTER YOUR TRADER NAME</label>
+          <input class="input" id="char-name" placeholder="Shadow..." style="font-size:18px;padding:12px;text-align:center" 
+            onkeydown="if(event.key==='Enter'){G.charCreator.name=this.value||'Shadow';G.charCreator.step='background';renderCharCreatorStep()}">
+        </div>
+        <button class="btn btn-green" onclick="G.charCreator.name=document.getElementById('char-name').value||'Shadow';G.charCreator.step='background';renderCharCreatorStep()">CONTINUE</button>
+      </div>
+    </div>`;
+  }
+  
+  if(state.step==='background'){
+    return `<div class="animate-in" style="max-width:700px;margin:20px auto">
+      <div class="card-header" style="font-size:16px;text-align:center;margin-bottom:20px">CHOOSE YOUR BACKGROUND</div>
+      <div class="card-grid">${BACKGROUNDS.map((bg,i)=>`
+        <div class="card" style="cursor:pointer;border-color:${state.bg===i?'var(--cyan)':'var(--border)'}"
+          onclick="G.charCreator.bg=${i};document.querySelectorAll('.bg-card').forEach(e=>e.style.borderColor='var(--border)');this.style.borderColor='var(--cyan)'">
+          <div style="color:var(--cyan);font-weight:600;font-size:14px">${bg.n}</div>
+          <div style="font-size:11px;color:var(--text2);margin:8px 0">${bg.desc}</div>
+          <div style="font-size:10px;color:var(--text3)">${Object.entries(bg.stats).map(([k,v])=>`${k.toUpperCase()} ${v>0?'+':''}${v}`).join(' | ')}</div>
+          <div style="font-size:10px;color:var(--yellow)">Start Money: ${Math.round(bg.money*100)}%</div>
+        </div>`).join('')}
+      </div>
+      <div style="text-align:center;margin-top:16px">
+        <button class="btn btn-green" onclick="G.charCreator.step='stats';renderCharCreatorStep()">CONTINUE</button>
+      </div>
+    </div>`;
+  }
+  
+  if(state.step==='stats'){
+    // Apply background bonuses to displayed stats
+    if(state.bg!==null&&state.bg!==undefined){
+      const bg=BACKGROUNDS[state.bg];
+      const baseStats={trade:10,travel:10,attack:10,defense:10};
+      Object.entries(bg.stats).forEach(([k,v])=>{baseStats[k]=clamp(baseStats[k]+v,1,40)});
+      state.stats=baseStats;
+    }
+    const remaining=state.points-((state.stats.trade-10)+(state.stats.travel-10)+(state.stats.attack-10)+(state.stats.defense-10));
+    const statColors={trade:'var(--green)',travel:'var(--cyan)',attack:'var(--red)',defense:'var(--yellow)'};
+    return `<div class="animate-in" style="max-width:600px;margin:20px auto">
+      <div class="card-header" style="font-size:16px;text-align:center;margin-bottom:8px">ALLOCATE STATS</div>
+      <div style="text-align:center;margin-bottom:16px">
+        <span class="neon-green" style="font-size:18px">${remaining}</span>
+        <span style="color:var(--text2)"> points remaining</span>
+      </div>
+      <div class="card">${Object.entries(state.stats).map(([k,v])=>`
+        <div style="display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.03)">
+          <span style="width:80px;color:${statColors[k]};font-weight:600;text-transform:uppercase;font-size:12px">${k}</span>
+          <div class="bar" style="flex:1"><div class="bar-fill" style="width:${v*2.5}%;background:${statColors[k]}"></div></div>
+          <span style="width:30px;text-align:right;color:${statColors[k]};font-weight:600">${v}</span>
+          <button class="btn btn-sm" onclick="G.charCreator.stats.${k}=Math.max(1,G.charCreator.stats.${k}-1);renderCharCreatorStep()" ${v<=1?'disabled':''}>-</button>
+          <button class="btn btn-sm" onclick="if(${remaining}>0)G.charCreator.stats.${k}=Math.min(40,G.charCreator.stats.${k}+1);renderCharCreatorStep()" ${remaining<=0||v>=40?'disabled':''}>+</button>
+        </div>`).join('')}
+      </div>
+      <div style="text-align:center;margin-top:16px">
+        <button class="btn btn-green" onclick="G.charCreator.step='perks';renderCharCreatorStep()">CONTINUE</button>
+      </div>
+    </div>`;
+  }
+  
+  if(state.step==='perks'){
+    return `<div class="animate-in" style="max-width:700px;margin:20px auto">
+      <div class="card-header" style="font-size:16px;text-align:center;margin-bottom:8px">SELECT PERKS</div>
+      <div style="text-align:center;margin-bottom:16px">
+        <span class="neon-yellow" style="font-size:18px">${state.perkPoints}</span>
+        <span style="color:var(--text2)"> perk points available</span>
+      </div>
+      <div class="card-grid">${PERKS.map((pk,i)=>{
+        const owned=state.perks.includes(i);
+        const canAfford=state.perkPoints>=pk.cost;
+        const reqMet=!pk.req||state.stats[pk.req]>=15;
+        const canBuy=!owned&&canAfford&&reqMet;
+        return `<div class="card" style="border-color:${owned?'var(--green)':canBuy?'var(--cyan)':'rgba(255,255,255,.1)'};opacity:${owned||canBuy?'1':'.5'}">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div style="color:${owned?'var(--green)':'var(--cyan)'};font-weight:600;font-size:13px">${pk.n}</div>
+            <span style="font-size:10px;color:var(--text2)">Cost: ${pk.cost}pts</span>
+          </div>
+          <div style="font-size:11px;color:var(--text2);margin:6px 0">${pk.desc}</div>
+          <div style="font-size:10px;color:var(--text3)">${pk.effect}</div>
+          ${pk.req?`<div style="font-size:9px;color:${reqMet?'var(--green)':'var(--red)'}">Requires: ${pk.req.toUpperCase()} 15+</div>`:''}
+          ${owned?'<span class="neon-green" style="font-size:10px">✓ SELECTED</span>':
+            `<button class="btn btn-sm mt-1" ${canBuy?'':`disabled`} onclick="if(${canBuy}){G.charCreator.perks.push(${i});G.charCreator.perkPoints-=${pk.cost};renderCharCreatorStep()}">Select</button>`}
+        </div>`;
+      }).join('')}
+      </div>
+      ${state.perks.length?`<div class="card mt-2">
+        <div class="card-header" style="font-size:12px">SELECTED PERKS</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">${state.perks.map(i=>`<span class="pill active" onclick="G.charCreator.perks=G.charCreator.perks.filter(p=>p!==${i});G.charCreator.perkPoints+=PERKS[${i}].cost;renderCharCreatorStep()">${PERKS[i].n} ✕</span>`).join('')}</div>
+      </div>`:''}
+      <div style="text-align:center;margin-top:16px">
+        <button class="btn btn-green" onclick="G.charCreator.step='diff';renderCharCreatorStep()">DONE WITH PERKS</button>
+      </div>
+    </div>`;
+  }
+  
+  if(state.step==='diff'){
+    return `<div class="animate-in" style="max-width:500px;margin:20px auto">
+      <div class="card-header" style="font-size:16px;text-align:center;margin-bottom:16px">DIFFICULTY</div>
+      <div class="card-grid">${Object.entries(DIFFICULTY).map(([key,d])=>`
+        <div class="card" style="cursor:pointer;border-color:${state.diff===key?'var(--red)':'var(--border)'}" onclick="G.charCreator.diff='${key}';renderCharCreatorStep()">
+          <div style="color:var(--red);font-weight:600;font-size:14px">${d.label}</div>
+          <div style="font-size:11px;color:var(--text2);margin:4px 0">${d.desc}</div>
+          <div style="font-size:10px;color:var(--text3)">$start: ${fmt(d.money)} | Cargo: ${d.cargo}</div>
+        </div>`).join('')}
+      </div>
+      <div style="text-align:center;margin-top:16px">
+        <button class="btn btn-green" onclick="confirmAndCreateChar()">CREATE CHARACTER</button>
+      </div>
+    </div>`;
+  }
+  return '';
+}
+
+function renderCharCreatorStep(){
+  const el=document.getElementById('char-creator');
+  if(el)el.innerHTML=renderCharCreator();
+}
+
+function confirmAndCreateChar(){
+  const state=G.charCreator;
+  const bg=BACKGROUNDS[state.bg||0];
+  const name=state.name||'Shadow';
+  
+  G.player=createPlayer(name,state.diff in DIFFICULTY?state.diff:'normal');
+  G.player.background=bg.n;
+  G.player.charStats={...state.stats};
+  G.player.perks=state.perks.map(i=>PERKS[i].n);
+  
+  // Background already applied during stats step; apply to player
+  // (no double-application needed)
+  const cs=G.player.charStats;
+  G.player.skills.neg+=Math.round(cs.trade/3);
+  G.player.skills.business+=Math.round(cs.trade/3);
+  G.player.skills.nav+=Math.round(cs.travel/2);
+  G.player.skills.combat+=Math.round(cs.attack/2);
+  G.player.skills.lead+=Math.round(cs.defense/3);
+  G.player.cash=Math.round(G.player.cash*bg.money);
+  
+  // Apply Loaded Pockets perk
+  if(state.perks.some(i=>PERKS[i].effect==='money'))G.player.cash=Math.round(G.player.cash*1.5);
+  // Apply Pack Mule perk
+  if(state.perks.some(i=>PERKS[i].effect==='cargo'))G.player.cargoMax=Math.round(G.player.cargoMax*1.3);
+  
+  G.world=generateWorld();
+  generateNews();
+  
+  document.getElementById('title-screen').style.display='none';
+  document.getElementById('char-creator')?.remove();
+  $('top-bar').classList.remove('hidden');
+  $('main').classList.remove('hidden');
+  $('log-bar').classList.remove('hidden');
+  updateTopBar();
+  showScreen('city');
+  addLog('Welcome to the underworld, '+name+'!','hit');
+  addLog('Background: '+bg.n+' — '+bg.desc);
+}
+
 G.newGame=function(){
   const name=prompt('Enter your trader name:','Shadow')||'Shadow';
   const bg=pick(BACKGROUNDS);

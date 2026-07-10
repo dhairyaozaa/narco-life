@@ -63,6 +63,19 @@ class Game:
         self._market_filter = "All"
         self._market_sort = "price_buy"
         self._market_search = ""  # Text search for product names
+        # Anti-farming: track recent trades per city to apply diminishing returns
+        self._recent_purchases = {}  # city_id -> {product_name: count}
+        self._recent_sales = {}      # city_id -> {product_name: count}
+
+    def _pass_recent_purchases(self):
+        """Get total recent purchases in current city (sum across all products)."""
+        cid = self.player.current_city_id if self.player else -1
+        return sum(self._recent_purchases.get(cid, {}).values())
+
+    def _pass_recent_sales(self):
+        """Get total recent sales in current city (sum across all products)."""
+        cid = self.player.current_city_id if self.player else -1
+        return sum(self._recent_sales.get(cid, {}).values())
 
     def run(self):
         """Main entry point."""
@@ -103,6 +116,8 @@ class Game:
                     self._screen_character()
                 elif self.current_screen == "missions":
                     self._screen_missions()
+                elif self.current_screen == "crimes":
+                    self._screen_crimes()
                 elif self.current_screen == "gameover":
                     self._screen_gameover()
                 elif self.current_screen == "quit":
@@ -584,6 +599,26 @@ class Game:
         print(f"{C.CYAN}{Box.V}{C.RESET} {C.GREEN}{name_line}{C.RESET}{' ' * name_pad} {C.CYAN}{Box.V}{C.RESET}")
         print(f"{C.CYAN}{Box.LT}{Box.H * (w - 2)}{Box.RT}{C.RESET}")
 
+        # Police raid check for wanted level
+        if self.player.wanted_level >= 2:
+            print(f"  {C.RED}{C.BOLD}🚨 POLICE RAID WARNING!{C.RESET}")
+            print(f"  {C.RED}Your wanted level ({self.player.wanted_level} stars) has attracted police attention!{C.RESET}")
+            if random.random() < 0.1 * self.player.wanted_level:
+                print(f"  {C.RED}Police are raiding this town! Quick, avoid them!{C.RESET}")
+                skill_bonus = self.player.skills.navigation + self.player.skills.combat
+                qte_result = trigger_cop_qte(self.player.heat, skill_bonus)
+                if qte_result["triggered"]:
+                    if qte_result["penalty_money"] > 0:
+                        self.player.inventory.money = max(0, self.player.inventory.money - qte_result["penalty_money"])
+                    if qte_result["heat_gain"] != 0:
+                        self.player.add_heat(qte_result["heat_gain"])
+                    if qte_result["confiscate"]:
+                        print(f"  {C.RED}Some illegal goods confiscated!{C.RESET}")
+                        # Weapon affects confiscation chance - armed players resist better
+                        equipped = self.player.inventory.get_equipped()
+                        if equipped and equipped.current_ammo > 0:
+                            print(f"  {C.YELLOW}Your {equipped.weapon_def.name} gives you an edge! Resist chance increased.{C.RESET}")
+        
         print()
         print(f"  {C.BOLD}{C.BRIGHT_WHITE}ACTIONS:{C.RESET}")
         print()
@@ -593,7 +628,7 @@ class Game:
             ("3", "🔫 Ammo Depot", "Buy ammunition"),
             ("4", "🗺️  Travel", "Set sail for another city"),
             ("5", "👥 Crew", f"Manage your crew ({len(self.player.crew)} members)"),
-            ("6", "🚢 Ship", "Upgrade and repair your ship"),
+            ("6", "🚢 Ship", "Upgrade, repair, and refuel your ship"),
             ("7", "🏦 Bank", "Deposit, withdraw, invest, or take loans"),
             ("8", "📦 Warehouse", "Store and retrieve goods"),
             ("9", "📰 Newspaper", "Read today's news"),
@@ -601,6 +636,7 @@ class Game:
             ("I", "🎒 Inventory", "View your cargo and weapons"),
             ("F", "🤝 Factions", "View faction relationships"),
             ("M", "📋 Missions", "View and accept faction missions"),
+            ("C", "🦹 Crimes", "Commit crimes for quick cash (different minigames for each)"),
             ("K", "📊 Skills", "View your skill levels"),
             ("J", "👤 Character", "View your character sheet"),
             ("W", "💡 Intelligence", "Market intel -- best prices across all cities"),
@@ -677,6 +713,8 @@ class Game:
             self._goto("factions")
         elif choice == "M":
             self._goto("missions")
+        elif choice == "C":
+            self._goto("crimes")
         elif choice == "K":
             self._goto("skills")
         elif choice == "J":
@@ -788,8 +826,10 @@ class Game:
                     break
             if product and product.legal:  # Only show legal items in regular market
                 availability = get_market_availability(city, pname)
-                buy_price = calculate_buy_price(city, pname, self.player.skills.negotiation, self.player.skills.business)
-                sell_price = calculate_sell_price(city, pname, self.player.skills.negotiation, self.player.skills.business)
+                rp = self._pass_recent_purchases()
+                rs = self._pass_recent_sales()
+                buy_price = calculate_buy_price(city, pname, self.player.skills.negotiation, self.player.skills.business, rp)
+                sell_price = calculate_sell_price(city, pname, self.player.skills.negotiation, self.player.skills.business, rs)
                 owned = self.player.inventory.cargo.get(pname, 0)
                 products.append((product, buy_price, sell_price, availability, owned))
 
@@ -815,8 +855,10 @@ class Game:
             products.sort(key=lambda x: x[2] - x[1], reverse=True)  # Best profit margin first
 
         # Compact header with key info
+        cash_on_hand = self.player.inventory.money
+        cargo_free = self.player.ship.cargo_capacity - self.player.inventory.total_cargo()
         cargo_info = f"Cargo: {self.player.inventory.total_cargo()}/{self.player.ship.cargo_capacity}"
-        money_info = f"Cash: ${self.player.inventory.money:,}"
+        money_info = f"Cash: ${cash_on_hand:,}"
         filter_info = f"Filter: {self._market_filter} | Sort: {self._market_sort.replace('_', ' ').title()}"
         print(f"  {C.GREEN}{cargo_info}{C.RESET}  |  {C.BRIGHT_GREEN}{money_info}{C.RESET}  |  {C.DIM}{filter_info} | {len(products)} items{C.RESET}")
         print()
@@ -902,13 +944,19 @@ class Game:
                     stock = f"{C.RED}Lo{C.RESET}"
                 name_color = C.RED if not product.legal else C.WHITE
 
+                enough_cash = cash_on_hand >= buy_price
+                enough_space = cargo_free > 0
+                can_buy = enough_cash and enough_space
+                afford_color = C.BRIGHT_GREEN if can_buy else C.RED
+                afford_mark = "" if can_buy else f" {C.RED}(CAN'T AFFORD){C.RESET}"
                 print(f"  {C.BRIGHT_YELLOW}{i:>3}{C.RESET} {legal} {name_color}{product.name:<20}{C.RESET} "
                       f"{C.DIM}{product.category.value:<14}{C.RESET} "
                       f"{C.GRAY}${product.base_price:>5,}{C.RESET} "
-                      f"{C.BRIGHT_GREEN}${buy_price:>5,}{C.RESET} "
+                      f"{afford_color}${buy_price:>5,}{C.RESET} "
                       f"{C.RED}${sell_price:>5,}{C.RESET} "
                       f"{stock:<6} "
-                      f"{C.CYAN}{owned:>4}{C.RESET}")
+                      f"{C.CYAN}{owned:>4}{C.RESET}"
+                      f"{afford_mark}")
 
         print(f"  {C.GRAY}{Box.H * (w - 4)}{C.RESET}")
         print(f"  {C.DIM}▼ = Cheap (buy) | ▲ = Expensive (sell) | H/M/L = Stock{C.RESET}")
@@ -1017,8 +1065,19 @@ class Game:
             return
 
         self.player.inventory.money -= total_cost
-        self.player.inventory.add_cargo(product.name, qty)
+        self.player.inventory.add_cargo(product.name, qty, buy_price)
         self.player.total_trades += 1
+        # Anti-farming: track recent purchases for diminishing returns
+        city = self._city()
+        cid = self.player.current_city_id
+        if cid not in self._recent_purchases:
+            self._recent_purchases[cid] = {}
+        self._recent_purchases[cid][product.name] = self._recent_purchases[cid].get(product.name, 0) + qty
+        # Anti-farming: large purchases drive price up (supply/demand)
+        if qty >= 5:
+            price_impact = min(25, qty * 2)
+            city.prices[product.name] = int(city.prices[product.name] * (1 + price_impact / 100))
+            print(f"  {C.YELLOW}Your large purchase drove up local {product.name} prices by {price_impact}%{C.RESET}")
         self.player.skills.improve("business", 1)
         self.player.skills.improve("negotiation", 1)
 
@@ -1041,7 +1100,9 @@ class Game:
                     wait_for_key()
                     return  # Transaction cancelled
 
+        cost_basis = self.player.inventory.get_cost_basis(product.name)
         print(f"  {C.BRIGHT_GREEN}Bought {qty}x {product.name} for ${total_cost:,}{C.RESET}")
+        print(f"  {C.DIM}Cost basis: ${cost_basis:,}/unit{C.RESET}")
         wait_for_key()
 
     def _sell_product(self, product_tuple):
@@ -1057,9 +1118,22 @@ class Game:
 
         total_earned = sell_price * qty
         self.player.inventory.money += total_earned
-        self.player.inventory.remove_cargo(product.name, qty)
+        # Anti-farming: track recent sales for diminishing returns
+        city = self._city()
+        cid = self.player.current_city_id
+        if cid not in self._recent_sales:
+            self._recent_sales[cid] = {}
+        self._recent_sales[cid][product.name] = self._recent_sales[cid].get(product.name, 0) + qty
+        # Anti-farming: selling large quantities suppresses local prices
+        if qty >= 5:
+            price_impact = min(20, qty)
+            city.prices[product.name] = max(1, int(city.prices[product.name] * (1 - price_impact / 100)))
+            print(f"  {C.YELLOW}Your large sale suppressed local {product.name} prices by {price_impact}%{C.RESET}")
+        cost_per_unit = self.player.inventory.get_cost_basis(product.name)
+        profit = self.player.inventory.remove_cargo(product.name, qty, sell_price)
         self.player.total_trades += 1
-        self.player.total_profit += total_earned
+        if profit > 0:
+            self.player.total_profit += profit
         self.player.skills.improve("business", 1)
         self.player.skills.improve("negotiation", 1)
 
@@ -1073,7 +1147,15 @@ class Game:
                 if qte_result["heat_gain"] != 0:
                     self.player.add_heat(qte_result["heat_gain"])
 
-        print(f"  {C.BRIGHT_GREEN}Sold {qty}x {product.name} for ${total_earned:,}{C.RESET}")
+        profit_per_unit = sell_price - cost_per_unit
+        if profit_per_unit > 0:
+            print(f"  {C.BRIGHT_GREEN}Sold {qty}x {product.name} for ${total_earned:,} (PROFIT: +${profit:,}){C.RESET}")
+            print(f"  {C.GREEN}Profit margin: ${profit_per_unit:,}/unit{C.RESET}")
+        elif profit_per_unit < 0:
+            print(f"  {C.BRIGHT_GREEN}Sold {qty}x {product.name} for ${total_earned:,}{C.RESET}")
+            print(f"  {C.RED}LOSS: -${abs(profit):,} (bought at ${cost_per_unit:,}, sold at ${sell_price:,}){C.RESET}")
+        else:
+            print(f"  {C.BRIGHT_GREEN}Sold {qty}x {product.name} for ${total_earned:,}{C.RESET}")
         wait_for_key()
 
     # ─── WEAPON SHOP ────────────────────────────────────────────────
@@ -1136,6 +1218,24 @@ class Game:
                 self.player.inventory.equip_weapon(idx)
                 print(f"  {C.BRIGHT_GREEN}Equipped {self.player.inventory.weapons[idx].weapon_def.name}{C.RESET}")
                 wait_for_key()
+        elif choice == "F":
+            city = self._city()
+            refuel_cost = city.fuel_price
+            max_refuel = self.player.ship.fuel_capacity - 0  # fuel is hp-based, not separate
+            if self.player.ship.fuel_capacity < 0:
+                print(f"  {C.RED}Fuel system not available in this city!{C.RESET}")
+            else:
+                amt_str = prompt_input(f"  Refuel how many units? (Max: {self.player.ship.fuel_capacity}, Price: ${refuel_cost}/unit): ").strip()
+                if amt_str.isdigit():
+                    amt = int(amt_str)
+                    total = amt * refuel_cost
+                    if self.player.inventory.money >= total and amt > 0:
+                        self.player.inventory.money -= total
+                        self.player.ship.fuel_capacity += amt
+                        print(f"  {C.BRIGHT_GREEN}Refueled {amt} units for ${total:,}{C.RESET}")
+                    else:
+                        print(f"  {C.RED}Not enough money or invalid amount!{C.RESET}")
+                    wait_for_key()
         elif choice.startswith("R") and choice[1:].isdigit():
             idx = int(choice[1:]) - 1
             if 0 <= idx < len(self.player.inventory.weapons):
@@ -1514,8 +1614,10 @@ class Game:
                     break
             if product and not product.legal:
                 # Use actual city prices for illegal goods (higher markup on buy)
-                bm_price = calculate_buy_price(city, pname, self.player.skills.negotiation, self.player.skills.business)
-                bm_sell = calculate_sell_price(city, pname, self.player.skills.negotiation, self.player.skills.business)
+                bm_rp = self._pass_recent_purchases()
+                bm_rs = self._pass_recent_sales()
+                bm_price = calculate_buy_price(city, pname, self.player.skills.negotiation, self.player.skills.business, bm_rp)
+                bm_sell = calculate_sell_price(city, pname, self.player.skills.negotiation, self.player.skills.business, bm_rs)
                 availability = get_market_availability(city, pname)
                 owned = self.player.inventory.cargo.get(pname, 0)
                 illegal_products.append((product, bm_price, bm_sell, availability, owned))
@@ -1604,7 +1706,7 @@ class Game:
                     print(f"  {C.RED}Not enough cargo space! Need {qty}, have {cargo_space}{C.RESET}")
                 else:
                     self.player.inventory.money -= total_cost
-                    self.player.inventory.add_cargo(product.name, qty)
+                    self.player.inventory.add_cargo(product.name, qty, bm_price)
                     heat_gain = random.randint(3, 10)
                     self.player.add_heat(heat_gain)
                     print(f"  {C.BRIGHT_GREEN}Bought {qty}x {product.name} for ${total_cost:,}{C.RESET}")
@@ -1635,7 +1737,9 @@ class Game:
                     qty = min(qty, owned)
                     total_earned = bm_sell * qty
                     self.player.inventory.money += total_earned
-                    self.player.inventory.remove_cargo(product.name, qty)
+                    bm_profit = self.player.inventory.remove_cargo(product.name, qty, bm_sell)
+                    if bm_profit > 0:
+                        self.player.total_profit += bm_profit
                     # Selling illegal goods also adds heat
                     self.player.add_heat(random.randint(1, 3))
                     # Trigger cop QTE when selling illegal goods
@@ -1736,7 +1840,8 @@ class Game:
         if self.player.inventory.cargo:
             total_value = 0
             for pname, qty in self.player.inventory.cargo.items():
-                buy_price = calculate_buy_price(city, pname, self.player.skills.negotiation, self.player.skills.business)
+                rp = self._pass_recent_purchases()
+                buy_price = calculate_buy_price(city, pname, self.player.skills.negotiation, self.player.skills.business, rp)
                 # Find best sell price
                 best_city = None
                 best_sell = 0
@@ -1779,7 +1884,8 @@ class Game:
             for pname in city.prices:
                 if cargo_used >= cargo_cap:
                     break
-                buy_here = calculate_buy_price(city, pname, self.player.skills.negotiation, self.player.skills.business)
+                buy_here_rp = self._pass_recent_purchases()
+                buy_here = calculate_buy_price(city, pname, self.player.skills.negotiation, self.player.skills.business, buy_here_rp)
                 sell_there = calculate_sell_price(dest, pname, self.player.skills.negotiation, self.player.skills.business)
                 if sell_there > buy_here:
                     profit += (sell_there - buy_here)
@@ -1937,7 +2043,8 @@ class Game:
         # Calculate estimated profit from cargo
         cargo_profit = 0
         for pname, qty in self.player.inventory.cargo.items():
-            buy_price = calculate_buy_price(self._city(), pname, self.player.skills.negotiation, self.player.skills.business)
+            rp = self._pass_recent_purchases()
+            buy_price = calculate_buy_price(self._city(), pname, self.player.skills.negotiation, self.player.skills.business, rp)
             sell_price = calculate_sell_price(destination, pname, self.player.skills.negotiation, self.player.skills.business)
             cargo_profit += max(0, sell_price - buy_price) * qty
 
@@ -1957,6 +2064,10 @@ class Game:
         # Execute travel
         self.player.ship.fuel_capacity -= fuel_cost
         self.player.current_city_id = destination.id
+
+        # Reset anti-farming counters on travel to new city
+        self._recent_purchases.clear()
+        self._recent_sales.clear()
 
         if destination.id not in self.player.cities_visited:
             self.player.cities_visited.append(destination.id)
@@ -2089,6 +2200,8 @@ class Game:
     # ─── COMBAT SCREEN ──────────────────────────────────────────────
 
     def _screen_combat(self):
+        # Player uses equipped weapon in all encounters
+        equipped = self.player.inventory.get_equipped()
         if not self.combat_state:
             self._goto("city")
             return
@@ -2416,6 +2529,11 @@ class Game:
             status = f"{C.BRIGHT_GREEN}✓ Owned x{owned}{C.RESET}" if owned else f"{C.BRIGHT_GREEN}${cost:,}{C.RESET}"
             print(f"    {C.BRIGHT_YELLOW}{i}.{C.RESET} {upgrade['name']:<25} {upgrade['desc']:<35} {status}")
 
+        # Refuel option
+        city = self._city()
+        fuel_price = city.fuel_price
+        max_refuel = ship.fuel_capacity
+        print(f"\n  {C.BRIGHT_YELLOW}[F]{C.RESET} Refuel ship (${fuel_price}/unit, current fuel: {ship.fuel_capacity})")
         # Repair option
         repair_cost = int((ship.max_hp - ship.hp) * 5)
         print(f"\n  {C.BRIGHT_YELLOW}[R]{C.RESET} Repair hull (${repair_cost:,})")
@@ -2425,6 +2543,19 @@ class Game:
 
         if choice == "Q":
             self._goto("city")
+        elif choice == "F":
+            fuel_price = city.fuel_price
+            amt_str = prompt_input(f"  Refuel how many units? (Max: {ship.fuel_capacity}, Price: ${fuel_price}/unit): ").strip()
+            if amt_str.isdigit():
+                amt = int(amt_str)
+                total = amt * fuel_price
+                if self.player.inventory.money >= total and amt > 0:
+                    self.player.inventory.money -= total
+                    ship.fuel_capacity += amt
+                    print(f"  {C.BRIGHT_GREEN}Refueled {amt} units for ${total:,}{C.RESET}")
+                else:
+                    print(f"  {C.RED}Not enough money or invalid amount!{C.RESET}")
+            wait_for_key()
         elif choice == "R":
             if repair_cost > 0 and self.player.inventory.money >= repair_cost:
                 self.player.inventory.money -= repair_cost
@@ -2667,7 +2798,8 @@ class Game:
                             worst_price = sp
 
                 # Find buy price at current city
-                bought_at = calculate_buy_price(current_city, pname, self.player.skills.negotiation, self.player.skills.business)
+                bought_at_rp = self._pass_recent_purchases()
+                bought_at = calculate_buy_price(current_city, pname, self.player.skills.negotiation, self.player.skills.business, bought_at_rp)
 
                 if best_city and best_city.id != current_city.id:
                     profit_per_unit = best_price - bought_at
@@ -3141,6 +3273,72 @@ class Game:
             self.player.active_missions = active
             print(f"\n  {C.BRIGHT_GREEN}Mission completed!{C.RESET}")
             wait_for_key()
+
+    # --- CRIME SCREEN -------------------------------------------------------------
+
+    def _screen_crimes(self):
+        """Crime screen with different mini-games for each crime type."""
+        from game.qte import trigger_crime_minigame, CRIME_MINIGAMES
+        from game.crime import CRIME_TYPES as crime_info
+        
+        while True:
+            clear_screen()
+            w = get_terminal_width()
+            
+            for line in draw_status_bar(self.player, w):
+                print(line)
+            
+            print(f"\n{C.BOLD}{C.RED}{Box.TL}{Box.H * (w - 2)}{Box.TR}{C.RESET}")
+            print(f"{C.RED}{Box.V}{C.RESET} {C.BOLD}{C.BRIGHT_RED}CRIMES - Quick Cash, High Risk{C.RESET}" + " " * max(0, w - 40) + f"{C.RED}{Box.V}{C.RESET}")
+            print(f"{C.RED}{Box.LT}{Box.H * (w - 2)}{Box.RT}{C.RESET}")
+            
+            print(f"\n  Wanted Level: {C.RED}{chr(9733) * wanted}{chr(9734) * (5 - wanted)}{C.RESET} | Heat: {C.YELLOW}{self.player.heat}/100{C.RESET}")
+            print()
+            
+            game_names = {
+                "codebreaker": "Code Breaker", "quickmatch": "Memory Match",
+                "unscramble": "Word Puzzle", "number_sort": "Safe Cracker",
+                "reflex": "Reflex Test", "dice": "Dice Roll", "combat": "Combat"
+            }
+            
+            crime_list = []
+            for crime_key, (game_type, _desc) in CRIME_MINIGAMES.items():
+                info = crime_info.get(crime_key, {"heat": 5, "severity": 1})
+                game_name = game_names.get(game_type, game_type.replace("_", " ").title())
+                crime_list.append((crime_key, game_name, info))
+            
+            print(f"  {C.BOLD}{C.CYAN}{chr(35):>3} {chr(9):1} {'Crime':<22} {'Mini-Game':<20} {'Heat':>6} {'Severity':>10}{C.RESET}")
+            print(f"  {C.GRAY}{Box.H * (w - 4)}{C.RESET}")
+            
+            for i, (crime_key, game_name, info) in enumerate(crime_list, 1):
+                print(f"  {C.BRIGHT_YELLOW}{i:>3}{C.RESET} {C.WHITE}{crime_key.replace(chr(95), chr(32)).title():<22}{C.RESET} "
+                      f"{C.CYAN}{game_name:<20}{C.RESET} "
+                      f"{C.RED}+{info.get('heat', 5):>4}{C.RESET} "
+                      f"{C.YELLOW}{chr(9679) * info.get('severity', 1)}{chr(9678) * (5 - info.get('severity', 1))}{C.RESET}")
+            
+            print(f"  {C.GRAY}{Box.H * (w - 4)}{C.RESET}")
+            print()
+            print(f"  {C.BRIGHT_YELLOW}[1-13]{C.RESET} Commit crime  |  {C.BRIGHT_YELLOW}[Q]{C.RESET} Back")
+            
+            choice = prompt_input("  Choice: ").strip().upper()
+            
+            if choice == "Q":
+                break
+            
+            if choice.isdigit():
+                idx = int(choice) - 1
+                if 0 <= idx < len(crime_list):
+                    crime_key = crime_list[idx][0]
+                    result = trigger_crime_minigame(crime_key, self.player)
+                    
+                    if result["success"]:
+                        self.player.inventory.money += result["money"]
+                    self.player.add_heat(result["heat_gain"])
+                    self.player.wanted_level = min(5, self.player.heat // 20)
+                    if self.player.wanted_level >= 5:
+                        print(f"\n  {C.RED}Wanted level maxed out!{C.RESET}")
+                    
+                    wait_for_key()
 
     # ─── GAME OVER ──────────────────────────────────────────────────
 

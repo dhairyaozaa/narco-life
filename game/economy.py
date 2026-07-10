@@ -272,7 +272,8 @@ class Economy:
         return modifier
 
 
-def calculate_buy_price(city, product_name: str, player_negotiation: int = 10, player_business: int = 10) -> int:
+def calculate_buy_price(city, product_name: str, player_negotiation: int = 10, player_business: int = 10,
+                         player_recent_purchases: int = 0) -> int:
     """Calculate the price player pays to buy a product."""
     base = city.prices.get(product_name, 100)
     # Tax
@@ -281,12 +282,15 @@ def calculate_buy_price(city, product_name: str, player_negotiation: int = 10, p
     discount = 1 - (player_negotiation / 500)
     # Business skill bonus
     business_mod = 1 - (player_business / 1000)
+    # Anti-farming: each recent purchase in this city makes next one slightly more expensive
+    farming_penalty = 1 + (player_recent_purchases * 0.02)
 
-    price = int(base * tax * discount * business_mod)
+    price = int(base * tax * discount * business_mod * farming_penalty)
     return max(1, price)
 
 
-def calculate_sell_price(city, product_name: str, player_negotiation: int = 10, player_business: int = 10) -> int:
+def calculate_sell_price(city, product_name: str, player_negotiation: int = 10, player_business: int = 10,
+                          player_recent_sales: int = 0) -> int:
     """Calculate the price player receives when selling a product."""
     base = city.prices.get(product_name, 100)
     # Tax on sales
@@ -297,8 +301,11 @@ def calculate_sell_price(city, product_name: str, player_negotiation: int = 10, 
     business_mod = 1 + (player_business / 800)
     # Buy-sell spread (you always sell for less than buy)
     spread = 0.75
+    # Anti-farming: each recent sale gives slightly worse price
+    farming_penalty = 1 - (player_recent_sales * 0.01)
+    farming_penalty = max(0.75, farming_penalty)
 
-    price = int(base * tax * markup * business_mod * spread)
+    price = int(base * tax * markup * business_mod * spread * farming_penalty)
     return max(1, price)
 
 

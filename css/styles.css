@@ -69,7 +69,7 @@ h1,h2,h3,h4,.title-font{font-family:'Orbitron',sans-serif}
 .btn-red:hover{background:rgba(255,45,85,.15);box-shadow:var(--glow-red)}
 .btn-green{border-color:var(--green);color:var(--green);background:rgba(0,255,136,.08)}
 .btn-green:hover{background:rgba(0,255,136,.15);box-shadow:var(--glow-green)}
-.btn-yellow{border-color:var(--yellow);color:var(--yellow);background:rgba(255,214,0,.08)}
+.btn-yellow{border-color:var(--yellow);color:var(--yellow);background:rgba(255,214,0,.08)}.btn-cyan{border-color:var(--cyan);color:var(--cyan);background:rgba(0,240,255,.08)}
 .btn-sm{padding:4px 10px;font-size:11px}
 
 /* ─── Table ─── */

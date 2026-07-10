@@ -183,8 +183,9 @@ function renderMemoryGame(c,tmpl){
 }
 
 function showMemorySequence(c,seq,idx){
+  if(!crimeMinigame.active)return;
   if(idx>=seq.length){
-    crimeMinigame.data.phase='pick';
+    crimeMinigame.data.phase="pick";
     crimeMinigame.data.userSequence=[];
     renderMinigameContent();
     return;
@@ -335,6 +336,8 @@ function renderCodeBreak(c,tmpl){
 
 function startCodeTimer(){
   if(!crimeMinigame.active)return;
+  if(crimeMinigame.data.phase!=='playing'&&crimeMinigame.data.timeLeft){return;}
+
   crimeMinigame.data.timeLeft--;
   if(crimeMinigame.data.timeLeft<=0){
     finishMinigame(false);
@@ -425,8 +428,9 @@ function renderPatternGame(c,tmpl){
 }
 
 function showPattern(c,pattern,idx){
+  if(!crimeMinigame.active)return;
   if(idx>=pattern.length){
-    crimeMinigame.data.phase='pick';
+    crimeMinigame.data.phase="pick";
     crimeMinigame.data.selected=[];
     renderMinigameContent();
     return;
@@ -661,6 +665,8 @@ function renderStealthGame(c,tmpl){
 
 function animateGuards(){
   if(!crimeMinigame.active)return;
+  if(crimeMinigame.data.detected)return;
+
   const guards=crimeMinigame.data.guards;
   guards.forEach(g=>{
     g.pos+=g.dir*0.5;
@@ -773,9 +779,13 @@ function startSortingTimer(){
 window.sortingPick=function(idx){
   const mg=crimeMinigame;
   const accounts=mg.data.accounts;
-  const nextNeeded=accounts.findIndex(a=>!a.sorted);
+  // Find the smallest unsorted amount (value-based, not index-based)
+  const unsorted=accounts.filter(a=>!a.sorted);
+  if(unsorted.length===0)return;
+  const smallestAmt=Math.min(...unsorted.map(a=>a.amount));
+  const smallestIdx=accounts.findIndex(a=>a.amount===smallestAmt&&!a.sorted);
   
-  if(idx===nextNeeded){
+  if(idx===smallestIdx){
     accounts[idx].sorted=true;
     if(accounts.every(a=>a.sorted)){
       mg.score+=150;

@@ -16,7 +16,6 @@ class WeaponType(Enum):
 class AmmoType(Enum):
     NINE_MM = "9mm Rounds"
     FORTY_FIVE = ".45 ACP"
-    FORTY_FOUR = ".44 Magnum Rounds"
 
 
 # ─── Weapon Definitions ─────────────────────────────────────────────
@@ -56,13 +55,11 @@ _w("Desert Eagle", WeaponType.RANGED, 25, 70, 3, AmmoType.FORTY_FIVE, 7, 1.4, 15
 AMMO_PRICES: Dict[AmmoType, int] = {
     AmmoType.NINE_MM: 450,         # per box of 8 — expensive!
     AmmoType.FORTY_FIVE: 580,      # per box of 6 — premium rounds
-    AmmoType.FORTY_FOUR: 720,       # per box of 5 — hand cannon ammo costs a fortune
 }
 
 AMMO_QTY_PER_PURCHASE: Dict[AmmoType, int] = {
     AmmoType.NINE_MM: 8,
     AmmoType.FORTY_FIVE: 6,
-    AmmoType.FORTY_FOUR: 5,
 }
 
 
@@ -163,7 +160,7 @@ class CombatState:
         return len(self.alive_enemies) == 0
 
 
-def spawn_encounter(difficulty: float = 1.0) -> CombatState:
+def spawn_encounter(difficulty: float = 1.0, player_combat_skill: int = 5) -> CombatState:
     """Create a random combat encounter based on difficulty."""
     # Pick number of enemies
     roll = random.random()

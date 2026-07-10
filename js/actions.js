@@ -26,9 +26,13 @@ function buyProduct(name,illegal=false){
   if(tc>=p.cargoMax){addLog('Cargo hold full!','dmg');return}
   p.cash-=buy;
   p.cargo[name]=(p.cargo[name]||0)+1;
+  p.cargoCostBasis[name]=(p.cargoCostBasis[name]||0)+buy;
   p.totalTrades++;
+  // Anti-farming: buying multiple units drives up price
+  if(p.cargo[name]>=5)applyTradePriceImpact(c,name,p.cargo[name],true);
   if(illegal){addHeat(R(3,10))}
-  addLog(`Bought ${name} for $${fmt(buy)}`,illegal?'hit':'');
+  var cb=p.cargoCostBasis[name]/(p.cargo[name]||1);
+  addLog(`Bought ${name} for $${fmt(buy)} (cost: $${fmt(Math.round(cb))}/unit)`,illegal?'hit':'');
   updateTopBar();showScreen(illegal?'blackmarket':'market');
 }
 
@@ -36,13 +40,26 @@ function sellProduct(name,illegal=false){
   const p=G.player,c=G.world[p.currentCity];
   if(!p.cargo[name]){addLog('None in cargo!','dmg');return}
   const sell=calcSell(c,name);
+  var totalQty=p.cargo[name]||1;
+  var costBasis=p.cargoCostBasis[name]||0;
+  var costPerUnit=Math.round(costBasis/totalQty);
+  var profit=sell-costPerUnit;
   p.cash+=sell;
+  // Anti-farming: selling suppresses local price
+  applyTradePriceImpact(c,name,1,false);
   p.cargo[name]--;
-  if(p.cargo[name]===0)delete p.cargo[name];
+  p.cargoCostBasis[name]=Math.max(0,(p.cargoCostBasis[name]||0)-costPerUnit);
+  if(p.cargo[name]===0){delete p.cargo[name];delete p.cargoCostBasis[name];}
   p.totalTrades++;
-  p.totalProfit+=sell-(calcBuy(c,name));
+  if(profit>0)p.totalProfit+=profit;
   if(illegal)addHeat(R(2,6));
-  addLog(`Sold ${name} for $${fmt(sell)}`,'hit');
+  if(profit>0){
+    addLog(`Sold ${name} for $${fmt(sell)} (PROFIT: +$${fmt(profit)})`,'hit');
+  }else if(profit<0){
+    addLog(`Sold ${name} for $${fmt(sell)} (LOSS: -$${fmt(Math.abs(profit))})`,'dmg');
+  }else{
+    addLog(`Sold ${name} for $${fmt(sell)} (break-even)`,'hit');
+  }
   updateTopBar();showScreen(illegal?'blackmarket':'market');
 }
 
@@ -145,16 +162,19 @@ function doTravel(destIdx){
   // Heat decay during travel
   if(p.heat>0)p.heat=Math.max(0,p.heat-Math.round(days*1.5));
   addLog(`Traveled to ${dest.name} (${days} days, ${fuelCost} fuel)`,'');
-  // Random encounter during travel
-  const encounterRate=DIFFICULTY[p.diff]?.enc||0.3;
-  if(Math.random()<encounterRate){
-    const event=pick(TRAVEL_EVENTS);
-    startTravelEvent(event);
-    return;
-  }
-  // Generate new news occasionally
-  if(R(1,7)===1)generateNews();
-  updateTopBar();showScreen('city');
+  // Animation will call onComplete callback after it finishes
+  showTravelAnimation(dest.name,days,function(){
+    // Random encounter during travel
+    const encounterRate=DIFFICULTY[p.diff]?.enc||0.3;
+    if(Math.random()<encounterRate){
+      const event=pick(TRAVEL_EVENTS);
+      startTravelEvent(event);
+      return;
+    }
+    // Generate new news occasionally
+    if(R(1,7)===1)generateNews();
+    updateTopBar();showScreen('city');
+  });
 }
 
 function startTravelEvent(ev){
@@ -615,6 +635,29 @@ function qteAction(action){
       addLog('Offer rejected - too low!','dmg');
       p.heat=Math.min(100,p.heat+15);
     }
+  }else if(action==='fight'){
+    const p=G.player;
+    const w=p.weapons[p.equipped]||null;
+    if(w&&w.currentAmmo>0){
+      const dmg=Math.round(w.dmg*RF(0.8,1.2));
+      const isCrit=Math.random()<w.crit;
+      const final=isCrit?Math.round(dmg*1.8):dmg;
+      w.currentAmmo--;
+      qte.score+=final*2;
+      addLog('You shot at the cops!','hit');
+      if(Math.random()<0.3){
+        addLog('Some officers down! They retreat!','crit');
+        qte.score=300; // Immediate win
+      }else{
+        addLog('The rest are closing in!','dmg');
+        p.heat=Math.min(100,p.heat+30);
+        p.wanted=Math.min(5,p.wanted+2);
+      }
+    }else{
+      addLog('No ammo! You resort to fists...','dmg');
+      qte.score+=Math.random()<0.3?50:0;
+      p.heat=Math.min(100,p.heat+15);
+    }
   }else if(action==='run'){
     if(Math.random()<0.4+p.skills.nav*0.01){
       qte.score+=200;
@@ -735,6 +778,7 @@ window.buyWeapon=buyWeapon;
 window.buyAmmo=buyAmmo;
 window.equipWeapon=equipWeapon;
 window.reloadWeapon=reloadWeapon;
+window.refuelShip=refuelShip;
 window.buyUpgrade=buyUpgrade;
 window.repairShip=repairShip;
 window.doTravel=doTravel;

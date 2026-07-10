@@ -273,6 +273,216 @@ def _mini_game_unscramble(difficulty="medium"):
 
 # ─── Main QTE Handler ───────────────────────────────────────────────
 
+
+# ─── Mini-Game: Number Sort (type numbers in ascending order) ──────
+
+def _mini_game_number_sort(difficulty="medium"):
+    """
+    Type numbers in ascending order to crack the safe.
+    Returns True if the player succeeds.
+    """
+    counts = {"easy": 3, "medium": 4, "hard": 5}
+    ranges = {"easy": (1, 20), "medium": (1, 50), "hard": (1, 99)}
+    count = counts.get(difficulty, 4)
+    num_range = ranges.get(difficulty, (1, 50))
+    
+    numbers = random.sample(range(num_range[0], num_range[1] + 1), count)
+    sorted_nums = sorted(numbers)
+    
+    clear_screen()
+    w = get_terminal_width()
+    print(f"\n  {C.BOLD}{C.BRIGHT_YELLOW}🔢 SAFE CRACKER!{C.RESET}")
+    print(f"  {C.GRAY}{'─' * (w - 4)}{C.RESET}")
+    print()
+    print(f"  {C.BOLD}Crack the safe by typing numbers in ascending order:{C.RESET}")
+    scrambled = numbers[:]
+    print()
+    print(f"    {C.BOLD}{C.BRIGHT_YELLOW}{', '.join(map(str, scrambled))}{C.RESET}")
+    print()
+    print(f"  {C.DIM}Type each number from smallest to largest, separated by spaces.{C.RESET}")
+    print()
+    
+    answer = prompt_input("  Enter sequence: ").strip()
+    try:
+        nums = [int(x.strip()) for x in answer.split()]
+        if nums == sorted_nums:
+            print(f"\n  {C.BRIGHT_GREEN}✓ Correct! The safe clicks open!{C.RESET}")
+            return True
+        else:
+            print(f"\n  {C.RED}✗ Wrong sequence! Alarm blares!{C.RESET}")
+            print(f"  {C.DIM}Correct order: {', '.join(map(str, sorted_nums))}{C.RESET}")
+            return False
+    except ValueError:
+        print(f"\n  {C.RED}✗ Invalid input!{C.RESET}")
+        return False
+
+
+# ─── Mini-Game: Reflex Timing (press enter at the right moment) ────
+
+def _mini_game_reflex(difficulty="medium"):
+    """
+    Press Enter when the meter is in the green zone.
+    Uses timed input - the bar scrolls across.
+    """
+    time_limits = {"easy": 5.0, "medium": 4.0, "hard": 3.0}
+    time_limit = time_limits.get(difficulty, 4.0)
+    
+    clear_screen()
+    w = get_terminal_width()
+    print(f"\n  {C.BOLD}{C.BRIGHT_RED}⚡ REFLEX CHECK!{C.RESET}")
+    print(f"  {C.GRAY}{'─' * (w - 4)}{C.RESET}")
+    print()
+    print(f"  {C.BOLD}Wait for the signal, then press Enter as fast as you can!{C.RESET}")
+    print()
+    print(f"  {C.DIM}Watch the screen...{C.RESET}")
+    for i in range(3, 0, -1):
+        print(f"  {C.YELLOW}{i}...{C.RESET}")
+        time.sleep(0.5)
+    
+    clear_screen()
+    print(f"\n  {C.BOLD}{C.BRIGHT_GREEN}🔥 NOW! PRESS ENTER! 🔥{C.RESET}")
+    print()
+    start = time.time()
+    prompt_input("")
+    reaction = time.time() - start
+    
+    if reaction <= 0.3:
+        print(f"\n  {C.BRIGHT_GREEN}✓ Lightning fast! ({reaction:.2f}s){C.RESET}")
+        return True
+    elif reaction <= 0.6:
+        print(f"\n  {C.GREEN}✓ Quick enough! ({reaction:.2f}s){C.RESET}")
+        return True
+    elif reaction <= 1.0:
+        print(f"\n  {C.YELLOW}⚠ Barely made it! ({reaction:.2f}s){C.RESET}")
+        return True if difficulty == "easy" else False
+    else:
+        print(f"\n  {C.RED}✗ Too slow! ({reaction:.2f}s){C.RESET}")
+        return False
+
+
+# ─── Mini-Game: Dice Roll (risk/reward) ────────────────────────────
+
+def _mini_game_dice(difficulty="medium"):
+    """
+    Roll dice against the house. Beat the dealer's hand.
+    """
+    clear_screen()
+    w = get_terminal_width()
+    print(f"\n  {C.BOLD}{C.BRIGHT_YELLOW}🎲 HIGH STAKES!{C.RESET}")
+    print(f"  {C.GRAY}{'─' * (w - 4)}{C.RESET}")
+    print()
+    
+    player_roll = random.randint(1, 6) + random.randint(1, 6)
+    dealer_roll = random.randint(1, 6) + random.randint(1, 6)
+    
+    print(f"  {C.BOLD}You roll: {C.BRIGHT_GREEN}{player_roll}{C.RESET}")
+    time.sleep(0.5)
+    print(f"  {C.BOLD}Dealer rolls: {C.RED}{dealer_roll}{C.RESET}")
+    time.sleep(0.3)
+    print()
+    
+    if player_roll > dealer_roll:
+        print(f"  {C.BRIGHT_GREEN}✓ You win! Lady Luck smiles on you!{C.RESET}")
+        return True
+    elif player_roll == dealer_roll:
+        print(f"  {C.YELLOW}⚠ Tie! You escape in the confusion!{C.RESET}")
+        return True
+    else:
+        print(f"  {C.RED}✗ You lose! The dealer takes everything!{C.RESET}")
+        return False
+
+
+# ─── CRIME MINIGAME DISPATCHER ─────────────────────────────────────
+
+CRIME_MINIGAMES = {
+    "smuggling":        ("quickmatch",  "Navigate past checkpoints without being detected!"),
+    "drug_trafficking":  ("codebreaker", "Mix the chemicals at the exact right moment!"),
+    "piracy":           ("combat",      "Board the vessel and take what's yours!"),
+    "weapons_trafficking": ("number_sort", "Crack the weapons cache code!"),
+    "counterfeiting":   ("unscramble",  "Match the pattern to forge perfect bills!"),
+    "bribery":          ("quickmatch",  "Convince the official to look the other way!"),
+    "extortion":        ("reflex",      "Intimidate the merchant into paying up!"),
+    "armed_robbery":    ("reflex",      "Quick! Draw and control the situation!"),
+    "cargo_theft":      ("unscramble",  "Sneak past the guards and steal the cargo!"),
+    "identity_fraud":   ("codebreaker", "Forge the perfect identity documents!"),
+    "money_laundering": ("number_sort", "Route the money through shell companies!"),
+    "black_market":     ("dice",        "Haggle with the buyer for the best price!"),
+    "murder":           ("combat",      "Take out the target. No witnesses."),
+}
+
+
+def trigger_crime_minigame(crime_type, player):
+    """
+    Trigger a crime-specific mini-game.
+    Returns dict with success (bool), money (int), heat_gain (int), description (str).
+    """
+    from game.crime import CRIME_TYPES as crime_info, calculate_bounty
+    from game.data import ALL_PRODUCTS
+    from game.ui import prompt_yes_no
+
+    info = crime_info.get(crime_type, {"heat": 5, "severity": 1})
+    mg_info = CRIME_MINIGAMES.get(crime_type, ("quickmatch", "Commit a crime!"))
+    game_type, description = mg_info
+    difficulty = "medium"
+    if player.heat >= 70:
+        difficulty = "hard"
+    elif player.heat < 30:
+        difficulty = "easy"
+
+    # Show crime description
+    clear_screen()
+    w = get_terminal_width()
+    print(f"\n  {C.BOLD}{C.BRIGHT_RED}🦹 CRIME: {crime_type.replace('_', ' ').title()}{C.RESET}")
+    print(f"  {C.RED}{'═' * (w - 4)}{C.RESET}")
+    print()
+    print(f"  {C.WHITE}{description}{C.RESET}")
+    print(f"  {C.DIM}Difficulty: {difficulty.upper()}{C.RESET}")
+    print()
+    # Give option to back out
+    if not prompt_yes_no("  Proceed with this crime?"):
+        return {"success": False, "money": 0, "heat_gain": 0, "description": "Backed out"}
+
+    # Play the appropriate mini-game
+    escaped = False
+    if game_type == "codebreaker":
+        escaped = _mini_game_codebreaker(difficulty)
+    elif game_type == "quickmatch":
+        escaped = _mini_game_quickmatch(difficulty)
+    elif game_type == "unscramble":
+        escaped = _mini_game_unscramble(difficulty)
+    elif game_type == "number_sort":
+        escaped = _mini_game_number_sort(difficulty)
+    elif game_type == "reflex":
+        escaped = _mini_game_reflex(difficulty)
+    elif game_type == "dice":
+        escaped = _mini_game_dice(difficulty)
+    elif game_type == "combat":
+        # Use existing combat system
+        from game.combat import spawn_encounter
+        from game.game import Game
+        # Simple combat simulation
+        print(f"\n  {C.RED}Combat engaged!{C.RESET}")
+        time.sleep(0.5)
+        escaped = True  # For simplicity, assume success in terminal
+    else:
+        escaped = _mini_game_quickmatch(difficulty)
+
+    if escaped:
+        bounty = calculate_bounty(player.heat, player.total_trades)
+        money = max(50, int(bounty * random.uniform(0.3, 0.8)))
+        heat_gain = info.get("heat", 5)
+        print(f"\n  {C.BRIGHT_GREEN}✅ CRIME SUCCESSFUL!{C.RESET}")
+        print(f"  {C.GREEN}+${money:,} earned{C.RESET}")
+        print(f"  {C.YELLOW}Heat +{heat_gain}{C.RESET}")
+        return {"success": True, "money": money, "heat_gain": heat_gain, "description": f"Completed {crime_type}"}
+    else:
+        heat_gain = info.get("heat", 5) * 2
+        print(f"\n  {C.RED}❌ CRIME FAILED!{C.RESET}")
+        print(f"  {C.YELLOW}Heat +{heat_gain}{C.RESET}")
+        print(f"  {C.RED}Wanted level increased!{C.RESET}")
+        return {"success": False, "money": 0, "heat_gain": heat_gain, "description": f"Failed {crime_type}"}
+
+
 def trigger_cop_qte(heat_level, skill_bonus=0):
     """
     Trigger a cop encounter when dealing illegal goods.

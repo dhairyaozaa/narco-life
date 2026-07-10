@@ -99,6 +99,7 @@ class PlayerInventory:
     """Player's cargo, weapons, ammo, and money."""
     money: int = 0
     cargo: Dict[str, int] = field(default_factory=dict)  # product_name -> quantity
+    cargo_cost_basis: Dict[str, int] = field(default_factory=dict)  # product_name -> total cost paid
     cargo_weight: float = 0.0
     weapons: List[WeaponInstance] = field(default_factory=list)
     ammo: Dict[str, int] = field(default_factory=dict)  # ammo_type_name -> count
@@ -116,22 +117,45 @@ class PlayerInventory:
                 weight += product.weight * qty
         return weight
 
-    def add_cargo(self, product_name: str, quantity: int) -> bool:
-        """Add cargo. Returns False if over capacity."""
-        current = self.total_cargo()
-        if current + quantity > 0:
-            # Weight check is separate
-            pass
+    def add_cargo(self, product_name: str, quantity: int, unit_cost: int = 0) -> bool:
+        """Add cargo. Optionally track unit cost for profit/loss calculation."""
         self.cargo[product_name] = self.cargo.get(product_name, 0) + quantity
+        if quantity > 0 and unit_cost > 0:
+            self.cargo_cost_basis[product_name] = self.cargo_cost_basis.get(product_name, 0) + (unit_cost * quantity)
         if self.cargo[product_name] <= 0:
             del self.cargo[product_name]
+            if product_name in self.cargo_cost_basis:
+                del self.cargo_cost_basis[product_name]
         return True
 
-    def remove_cargo(self, product_name: str, quantity: int):
-        if product_name in self.cargo:
-            self.cargo[product_name] -= quantity
-            if self.cargo[product_name] <= 0:
-                del self.cargo[product_name]
+    def remove_cargo(self, product_name: str, quantity: int, sell_price: int = 0) -> int:
+        """Remove cargo. Returns profit/loss if sell_price is provided."""
+        if product_name not in self.cargo:
+            return 0
+        qty = min(quantity, self.cargo[product_name])
+        profit = 0
+        if qty > 0 and sell_price > 0:
+            # Calculate cost basis per unit
+            total_cost = self.cargo_cost_basis.get(product_name, 0)
+            total_qty = self.cargo[product_name]
+            cost_per_unit = total_cost // total_qty if total_qty > 0 else 0
+            # Reduce cost basis proportionally
+            cost_removed = cost_per_unit * qty
+            self.cargo_cost_basis[product_name] = max(0, total_cost - cost_removed)
+            profit = (sell_price - cost_per_unit) * qty
+        self.cargo[product_name] -= qty
+        if self.cargo[product_name] <= 0:
+            del self.cargo[product_name]
+            if product_name in self.cargo_cost_basis:
+                del self.cargo_cost_basis[product_name]
+        return profit
+
+    def get_cost_basis(self, product_name: str) -> int:
+        """Get the cost basis (price paid per unit) for a product."""
+        qty = self.cargo.get(product_name, 0)
+        if qty <= 0:
+            return 0
+        return self.cargo_cost_basis.get(product_name, 0) // qty
 
     def add_ammo(self, ammo_type_name: str, quantity: int):
         self.ammo[ammo_type_name] = self.ammo.get(ammo_type_name, 0) + quantity
@@ -232,6 +256,9 @@ class Player:
     total_trades: int = 0
     total_kills: int = 0
     cities_visited: List[int] = field(default_factory=list)
+    # Track purchase cost basis for profit/loss
+    cargo_cost_basis: Dict[str, int] = field(default_factory=dict)  # product_name -> total cost paid
+    
     # Warehouse cities
     warehouses: List[int] = field(default_factory=list)
     # Difficulty
@@ -249,6 +276,8 @@ class Player:
     character_perks: List = field(default_factory=list)
     # Active faction missions
     active_missions: List = field(default_factory=list)
+    # Anti-farming: track recent trades per city
+    recent_trades: Dict[str, int] = field(default_factory=dict)  # city_id -> count
 
     def advance_day(self):
         """Advance game time by one day."""
@@ -266,16 +295,20 @@ class Player:
         total_salary = sum(c.salary for c in self.crew)
         self.inventory.money -= total_salary
 
-        # Loan payment every 3-4 days (auto-deduct from wallet)
+        # Loan penalty every 3-4 days: 10-20% of actual loan amount if not paid
         if self.bank_debt > 0 and self.day % 3 == 0:
-            payment = min(self.bank_debt, max(50, self.bank_debt // 10))
-            if self.inventory.money >= payment:
-                self.inventory.money -= payment
-                self.bank_debt -= payment
+            penalty_pct = random.uniform(0.10, 0.20)
+            penalty = max(10, int(self.bank_debt * penalty_pct))
+            # Try to auto-pay from wallet first
+            auto_payment = min(self.bank_debt, min(self.inventory.money, penalty))
+            if auto_payment > 0:
+                self.inventory.money -= auto_payment
+                self.bank_debt -= auto_payment
+                remaining_penalty = penalty - auto_payment
             else:
-                # Can't afford payment - debt grows
-                penalty = int(payment * 0.5)
-                self.bank_debt += penalty
+                remaining_penalty = penalty
+            if remaining_penalty > 0:
+                self.bank_debt += remaining_penalty
 
         # Bankruptcy check: debt exceeds $8000
         if self.bank_debt >= 8000:

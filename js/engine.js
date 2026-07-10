@@ -25,7 +25,7 @@ function createPlayer(name,diff='normal'){
     armor:10,speed:3,radar:0,autorepair:0,hiddenCap:0,medbay:0,moraleBonus:0,
     upgrades:{},
     // Inventory
-    cargo:{},ammo:{'9mm':8,'.45 ACP':0,'.44 Magnum':0},
+    cargo:{},cargoCostBasis:{},ammo:{'9mm':8,'.45 ACP':0},
     weapons:[{...WEAPONS[0],currentAmmo:4,condition:1}],equipped:0,
     // Skills (matching Python PlayerSkills)
     skills:{neg:10,intim:5,smug:5,nav:15,eng:5,lead:10,combat:5,business:10,stealth:5,luck:5},
@@ -57,6 +57,21 @@ function generateCrew(n){
   return c;
 }
 
+// ─── ECONOMY PRICING BONUSES ──────────────────────────────
+// Maps economy types to product categories that are cheap there
+const ECONOMY_BONUSES={
+  'Port City':['Food','Energy'],
+  'Industrial Hub':['Construction','Industrial'],
+  'Agrarian Town':['Food','Agriculture'],
+  'Mining Town':['Construction','Energy'],
+  'Tech Center':['Technology','Industrial'],
+  'Luxury Resort':['Luxury','Food'],
+  "Smuggler's Den":['Narcotics','Black Market','Military'],
+  'Military Outpost':['Military','Industrial'],
+  'Financial Center':['Luxury','Technology'],
+  'Frontier Town':['Agriculture','Construction'],
+};
+
 // ─── WORLD GENERATION ─────────────────────────────────────────
 function generateWorld(){
   const num=R(20,30);
@@ -79,18 +94,27 @@ function generateWorld(){
     const r=Math.sqrt(i/num)*400;
     const mx=Math.round(400+r*Math.cos(angle));
     const my=Math.round(250+r*Math.sin(angle));
-    // Generate prices for all products
+    // Generate prices for all products — differentiated by economy type
     const prices={};
+    const econBonuses=ECONOMY_BONUSES[econ]||['Food'];
     PRODUCTS.forEach(p=>{
-      const bonus=RF(0.5,1.3);
+      // Production bonus: cheap if this city produces it
+      const isProduced=econBonuses.includes(p.c);
+      const prodBonus=isProduced?RF(0.4,0.7):RF(0.8,1.3);
       const wMod=0.7+wealth*0.6;
       const v=RF(0.8,1.2);
-      prices[p.n]=Math.max(1,Math.round(p.p*bonus*wMod*v));
+      // Supply/demand factor: each product has unique modifiers per city
+      const supplyMod=RF(0.7,1.3);
+      const demandMod=RF(0.7,1.3);
+      prices[p.n]=Math.max(1,Math.round(p.p*prodBonus*wMod*v*(demandMod/supplyMod)));
+      // Initialize supply/demand tracking
+      city.supply[p.n]=supplyMod;
+      city.demand[p.n]=demandMod;
     });
     cities.push({id:i,name,region:pick(REGIONS),backstory:pick(CITY_BACK),
       economy:econ,pop,wealth,crime,police,port,fuel,tax,
       mx:clamp(mx,50,750),my:clamp(my,30,470),
-      prices,connections:{},events:[],productionBonuses:{}});
+      prices,connections:{},events:[],productionBonuses:{},supply:{},demand:{}});
   }
   // Connect nearby cities
   for(let i=0;i<num;i++){
@@ -158,6 +182,11 @@ function updatePrices(weekly){
       let price=city.prices[p.n]*(1+change);
       price=Math.max(1,Math.round(price));
       city.prices[p.n]=price;
+      // Track supply/demand
+      city.supply[p.n]=(city.supply[p.n]||1)+RF(-0.02,0.02);
+      city.demand[p.n]=(city.demand[p.n]||1)+RF(-0.02,0.02);
+      city.supply[p.n]=clamp(city.supply[p.n],0.2,2.5);
+      city.demand[p.n]=clamp(city.demand[p.n],0.2,2.5);
     });
   });
 }
@@ -183,6 +212,16 @@ function calcDmg(atk,acc,def,critCh=0.1,ap=0){
   const armRed=effectiveArmor*RF(0,0.5);
   const final=Math.max(1,Math.round(dmg-armRed));
   return{dmg:final,crit:isCrit,desc:isCrit?'CRITICAL HIT!':`Hit for ${final}`};
+}
+
+// ─── ANTI-FARMING: price impact from player trades ───────────
+function applyTradePriceImpact(city,pname,qty,isBuy){
+  // Large trades affect local prices (diminishing returns)
+  const impact=Math.min(isBuy?25:20,qty*(isBuy?1.5:1));
+  const mult=isBuy?(1+impact/100):(1-impact/100);
+  city.prices[pname]=Math.max(1,Math.round(city.prices[pname]*mult));
+  const msg=isBuy?`Large purchase drove up ${pname} prices`:`Large sale suppressed ${pname} prices`;
+  addLog(msg+` by ${impact}%`,'miss');
 }
 
 // ─── BANKING (matches Python bank.py) ────────────────────────
@@ -211,15 +250,22 @@ function bankRepayLoan(amount){
   return actual>0;
 }
 function applyPeriodicInterest(){
-  // Called every 3-4 days
+  // 10-20% penalty on loan every 3-4 days (matches Python)
   const p=G.player;
   if(p.bankDebt>0){
-    const periodRate=p.interestRate*0.1; // ~10% of monthly rate per period
-    const interest=Math.max(1,Math.round(p.bankDebt*periodRate));
-    p.bankDebt+=interest;
-    // Recalculate scaling interest
+    const penaltyPct=0.10+Math.random()*0.10;
+    var penalty=Math.max(10,Math.round(p.bankDebt*penaltyPct));
+    // Try to auto-pay from wallet first
+    var autoPayment=Math.min(p.bankDebt,Math.min(p.cash,penalty));
+    if(autoPayment>0){
+      p.cash-=autoPayment;
+      p.bankDebt-=autoPayment;
+      var remaining=penalty-autoPayment;
+    }else{var remaining=penalty}
+    if(remaining>0){p.bankDebt+=remaining}
+    // Recalculate scaling interest rate
     p.interestRate=0.05+(p.bankDebt/1000)*0.015;
-    return interest;
+    return penalty;
   }
   return 0;
 }
@@ -337,6 +383,65 @@ function generateNews(){
       }
     }
   });
+}
+
+function showTravelAnimation(destName,days,onComplete){
+  var overlay=document.createElement("div");
+  overlay.id="travel-overlay";
+  overlay.style.cssText="position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.85);z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:opacity .5s";
+  overlay.innerHTML='<div style="text-align:center;padding:40px">'
+    +'<div style="font-size:32px;margin-bottom:16px">\u{1F5FA}\uFE0F</div>'
+    +'<div class="neon" style="font-size:24px;margin-bottom:12px">TRAVELING...</div>'
+    +'<div style="color:var(--text2);font-size:14px;margin-bottom:20px">En route to <span class="neon-green">'+destName+'</span></div>'
+    +'<div style="color:var(--text3);font-size:12px;margin-bottom:16px">'+days+' day'+(days>1?"s":"")+' at sea</div>'
+    +'<div class="bar" style="width:300px;height:8px;margin:0 auto"><div id="travel-progress" class="bar-fill" style="width:0%;background:linear-gradient(90deg,var(--cyan),var(--green));transition:width 2s"></div></div>'
+    +'<div id="travel-log" style="color:var(--text3);font-size:11px;margin-top:16px">Departing...</div>'
+    +"</div>";
+  document.body.appendChild(overlay);
+  var bar=document.getElementById("travel-progress");
+  var logEl=document.getElementById("travel-log");
+  var stages=["Navigating open waters...","Passing through trade routes...","Approaching destination...","Arriving..."];
+  var step=0;
+  bar.style.width="25%";
+  if(logEl)logEl.textContent=stages[0];
+  var interval=setInterval(function(){
+    step++;
+    if(step<4){bar.style.width=(step*25)+"%";if(logEl)logEl.textContent=stages[step-1]||"";}
+    if(step>=5){clearInterval(interval);overlay.style.opacity="0";setTimeout(function(){overlay.remove();if(typeof onComplete==="function")onComplete();},500);}
+  },500);
+}
+
+function refuelShip(){
+  const p=G.player,c=G.world[p.currentCity];
+  const fuelPrice=c.fuel||40;
+  const maxFuel=p.fuelMax-p.fuel;
+  if(maxFuel<=0){addLog("Fuel tank already full!","dmg");return}
+  const amt=prompt("Refuel how many? (Max: "+maxFuel+", Price: $"+fuelPrice+"/unit)",""+maxFuel+");
+  if(!amt)return;
+  const units=Math.max(0,Math.min(maxFuel,Math.floor(Number(amt))));
+  if(units<=0||isNaN(units))return;
+  const cost=units*fuelPrice;
+  if(p.cash<cost){addLog("Not enough cash!","dmg");return}
+  p.cash-=cost;
+  p.fuel+=units;
+  addLog("Refueled "+units+" units for $"+fmt(cost),"hit");
+  updateTopBar();showScreen("ship");
+}
+  const p=G.player,c=G.world[p.currentCity];
+  const fuelPrice=c.fuel||40;
+  const maxFuel=p.fuelMax-p.fuel;
+  if(maxFuel<=0){addLog('Fuel tank already full!','dmg');return}
+  const maxCost=maxFuel*fuelPrice;
+  const amt=prompt('Refuel how many? (Max: '+maxFuel+', Price: $'+fuelPrice+'/unit)','+maxFuel+');
+  if(!amt)return;
+  const units=Math.max(0,Math.min(maxFuel,Math.floor(Number(amt))));
+  if(units<=0||isNaN(units))return;
+  const cost=units*fuelPrice;
+  if(p.cash<cost){addLog('Not enough cash!','dmg');return}
+  p.cash-=cost;
+  p.fuel+=units;
+  addLog('Refueled '+units+' units for $'+fmt(cost),'hit');
+  updateTopBar();showScreen('ship');
 }
 
 // ─── SAVE / LOAD ──────────────────────────────────────────────

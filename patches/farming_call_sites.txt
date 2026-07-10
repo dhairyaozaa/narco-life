@@ -1,0 +1,16 @@
+BUY PRICE CALLS:
+  Line ~836: buy_price = calculate_buy_price(city, pname, self.player.skills.negotiation, self.player.skills.business, self._pass_recent_purchases())
+  Line ~1610: bm_price = calculate_buy_price(city, pname, self.player.skills.negotiation, self.player.skills.business)
+  Line ~1834: buy_price = calculate_buy_price(city, pname, self.player.skills.negotiation, self.player.skills.business, self._pass_recent_purchases())
+  Line ~1877: buy_here = calculate_buy_price(city, pname, self.player.skills.negotiation, self.player.skills.business)
+  Line ~2035: buy_price = calculate_buy_price(self._city(), pname, self.player.skills.negotiation, self.player.skills.business)
+  Line ~2785: bought_at = calculate_buy_price(current_city, pname, self.player.skills.negotiation, self.player.skills.business)
+
+SELL PRICE CALLS:
+  Line ~837: sell_price = calculate_sell_price(city, pname, self.player.skills.negotiation, self.player.skills.business, self._pass_recent_sales())
+  Line ~1611: bm_sell = calculate_sell_price(city, pname, self.player.skills.negotiation, self.player.skills.business)
+  Line ~1840: sp = calculate_sell_price(c, pname, self.player.skills.negotiation, self.player.skills.business)
+  Line ~1878: sell_there = calculate_sell_price(dest, pname, self.player.skills.negotiation, self.player.skills.business)
+  Line ~2036: sell_price = calculate_sell_price(destination, pname, self.player.skills.negotiation, self.player.skills.business)
+  Line ~2777: sp = calculate_sell_price(city, pname, self.player.skills.negotiation, self.player.skills.business)
+  Line ~2815: sell_p = calculate_sell_price(city, pname, self.player.skills.negotiation, self.player.skills.business)

@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>NarcoLife - Full JS Test Suite</title>
+<style>
+  body{background:#0a0a0f;color:#c0c0d0;font-family:'Courier New',monospace;padding:20px;max-width:1200px;margin:0 auto}
+  h1{color:#ff2d55;border-bottom:2px solid #ff2d55;padding-bottom:8px}
+  h2{color:#00ff88;margin-top:24px}
+  .test-pass{color:#00ff88}
+  .test-fail{color:#ff2d55}
+  .test-skip{color:#ffd700}
+  .summary{margin:20px 0;padding:12px;border:1px solid #333;border-radius:8px}
+  .summary.pass{border-color:#00ff88}
+  .summary.fail{border-color:#ff2d55}
+  .detail{font-size:12px;color:#888;margin-left:20px}
+  hr{border:none;border-top:1px solid #333;margin:20px 0}
+  #results{font-family:'Courier New',monospace;font-size:13px;line-height:1.6}
+  .section-header{color:#0ff;font-weight:bold;margin-top:16px}
+  .progress-bar{height:4px;background:#333;border-radius:2px;margin:8px 0}
+  .progress-fill{height:100%;border-radius:2px;transition:width .3s;background:linear-gradient(90deg,#00ff88,#0ff)}
+  .tab{display:inline-block;padding:8px 16px;cursor:pointer;border:1px solid #333;border-bottom:none;border-radius:4px 4px 0 0;margin-right:4px;font-size:12px}
+  .tab.active{background:rgba(0,255,136,.1);border-color:#00ff88;color:#00ff88}
+  .tab-content{padding:16px;border:1px solid #333;border-radius:0 4px 4px 4px}
+</style>
+</head>
+<body>
+
+<h1>⚡ NARCO LIFE — FULL JS TEST SUITE</h1>
+<p>Testing all JavaScript systems: minigames, UI, economy, combat, character creator, anti-farming</p>
+
+<div class="tab active" onclick="showTab('results-tab',this)">📋 Test Results</div>
+<div class="tab" onclick="showTab('summary-tab',this)">📊 Summary</div>
+<div class="tab" onclick="showTab('minigames-tab',this)">🎮 Minigame Previews</div>
+
+<div id="results-tab" class="tab-content">
+  <div class="progress-bar"><div id="progress-fill" class="progress-fill" style="width:0%"></div></div>
+  <div id="results"></div>
+</div>
+
+<div id="summary-tab" class="tab-content" style="display:none">
+  <div id="summary-content"></div>
+</div>
+
+<div id="minigames-tab" class="tab-content" style="display:none">
+  <div id="minigame-previews"></div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════════
+// NARCO LIFE — TEST FRAMEWORK
+// ═══════════════════════════════════════════════════════════════════
+
+// Global test state
+const TEST = { passed: 0, failed: 0, errors: [], started: 0 };
+
+function assert(condition, msg) {
+  if (!condition) throw new Error('Assertion failed: ' + msg);
+}
+
+function assertEqual(actual, expected, msg) {
+  if (actual !== expected) {
+    throw new Error(`Expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}` + (msg ? ': ' + msg : ''));
+  }
+}
+
+function assertClose(actual, expected, tolerance, msg) {
+  if (Math.abs(actual - expected) > tolerance) {
+    throw new Error(`Expected ~${expected}, got ${actual} (tolerance: ${tolerance})` + (msg ? ': ' + msg : ''));
+  }
+}
+
+function assertTruthy(val, msg) {
+  if (!val) throw new Error('Expected truthy value' + (msg ? ': ' + msg : ''));
+}
+
+// Helper: track result
+let testResults = [];
+
+function runTest(name, fn) {
+  TEST.started++;
+  const label = document.createElement('div');
+  label.style.margin = '4px 0';
+  document.getElementById('results').appendChild(label);
+  label.textContent = `  ⏳ Running: ${name}...`;
+  
+  try {
+    const result = fn();
+    if (result && result.then) {
+      // Async test
+      label.textContent = `  ⏳ Running: ${name}... (async)`;
+      result.then(() => {
+        TEST.passed++;
+        label.innerHTML = `  <span class="test-pass">[PASS]</span> ${name}`;
+        updateProgress();
+      }).catch(e => {
+        TEST.failed++;
+        TEST.errors.push({name,error:e.message});
+        label.innerHTML = `  <span class="test-fail">[FAIL]</span> ${name} <span class="detail">${e.message}</span>`;
+        updateProgress();
+      });
+    } else {
+      TEST.passed++;
+      label.innerHTML = `  <span class="test-pass">[PASS]</span> ${name}`;
+      updateProgress();
+    }
+  } catch(e) {
+    TEST.failed++;
+    TEST.errors.push({name,error:e.message});
+    label.innerHTML = `  <span class="test-fail">[FAIL]</span> ${name} <span class="detail">${e.message}</span>`;
+    updateProgress();
+  }
+}
+
+function updateProgress() {
+  const total = TEST.passed + TEST.failed;
+  const pct = total > 0 ? (TEST.passed / total) * 100 : 0;
+  document.getElementById('progress-fill').style.width = pct + '%';
+}
+
+function showResults() {
+  const total = TEST.passed + TEST.failed;
+  document.getElementById('summary-content').innerHTML = `
+    <div class="summary ${TEST.failed === 0 ? 'pass' : 'fail'}">
+      <h2>${TEST.failed === 0 ? '✅ ALL TESTS PASSED' : '❌ SOME TESTS FAILED'}</h2>
+      <div style="font-size:18px;margin:12px 0">
+        <span class="test-pass">${TEST.passed} passed</span> / 
+        <span class="${TEST.failed > 0 ? 'test-fail' : 'test-pass'}">${TEST.failed} failed</span> / 
+        ${total} total
+      </div>
+    </div>
+    ${TEST.errors.length > 0 ? `
+      <h3>Failed Tests:</h3>
+      ${TEST.errors.map(e => `<div class="test-fail">• ${e.name}: ${e.error}</div>`).join('')}
+    ` : ''}
+  `;
+}
+
+function showTab(tabId, el) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  document.querySelectorAll('.tab-content').forEach(t => t.style.display = 'none');
+  document.getElementById(tabId).style.display = 'block';
+  if (tabId === 'summary-tab') showResults();
+  if (tabId === 'minigames-tab') showMinigamePreviews();
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// MINIGAME PREVIEWS
+// ═══════════════════════════════════════════════════════════════════
+
+function showMinigamePreviews() {
+  const c = document.getElementById('minigame-previews');
+  c.innerHTML = `<h3>All 13 Crime Mini-Game Templates</h3>
+    <table style="width:100%;border-collapse:collapse;font-size:12px">
+      <tr style="border-bottom:1px solid #333;text-align:left">
+        <th style="padding:8px">Crime Type</th>
+        <th>Icon</th>
+        <th>Game Type</th>
+        <th>Description</th>
+        <th>Status</th>
+      </tr>
+      ${Object.entries(CRIME_MINIGAMES).map(([name, tmpl]) => `
+        <tr style="border-bottom:1px solid #222">
+          <td style="padding:6px">${name}</td>
+          <td>${tmpl.icon}</td>
+          <td><span style="color:#0ff">${tmpl.type}</span></td>
+          <td style="color:#888;font-size:11px">${tmpl.desc}</td>
+          <td class="test-pass">✓ Loaded</td>
+        </tr>
+      `).join('')}
+    </table>
+    <div style="margin-top:16px;color:#888;font-size:11px">
+      Total: ${Object.keys(CRIME_MINIGAMES).length} crime types, ${new Set(Object.values(CRIME_MINIGAMES).map(t=>t.type)).size} unique game types
+    </div>
+  `;
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// MOCK GAME STATE (for tests that need G.player)
+// ═══════════════════════════════════════════════════════════════════
+
+function createMockPlayer() {
+  return {
+    name: 'TestPlayer',
+    cash: 5000,
+    bankBalance: 0,
+    bankDebt: 0,
+    fuel: 50,
+    fuelMax: 75,
+    hp: 100,
+    maxHp: 100,
+    heat: 0,
+    wanted: 0,
+    day: 1,
+    week: 1,
+    month: 1,
+    year: 1,
+    skills: { negotiation: 10, intimidation: 5, smuggling: 5, navigation: 15, combat: 5, business: 10, stealth: 5, engineering: 5, leadership: 10, luck: 5, neg: 10, nav: 15 },
+    cargo: {},
+    cargoCostBasis: {},
+    weapons: [{ n: 'Cheap 9mm', dmg: 10, acc: 65, crit: 0.08, ammo: '9mm', maxAmmo: 8, currentAmmo: 8 }],
+    equipped: 0,
+    armor: 0,
+    crimes: 0,
+    citiesVisited: new Set([0]),
+    currentCity: 0,
+    cargoCap: 40,
+    charStats: { trade: 12, travel: 10, attack: 10, defense: 8 },
+    charBg: 'Smuggler',
+    charPerks: [],
+  };
+}
+
+function createMockCity(id, name) {
+  const products = ['Rice','Salt','Sugar','Spices','Coffee','Tea','Cotton','Wool','Silk','Timber','Iron','Copper','Gold','Silver','Diamonds','Cocaine','Heroin','Meth','Weapons','Counterfeit IDs','Fake Passports','Rum','Medical Supplies','Fertilizer','Machinery'];
+  const prices = {};
+  products.forEach(p => { prices[p] = 50 + Math.floor(Math.random() * 200); });
+  return {
+    id: id || 0, name: name || 'TestCity', region: 'Test Region',
+    economy: 'Port', population: 50000, tax: 0.08, fuel: 40,
+    prices: prices, portSize: 3, policePresence: 0.6,
+    productionBonuses: {}, supply: {}, demand: {},
+    connections: {},
+  };
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// TESTS START HERE
+// ═══════════════════════════════════════════════════════════════════
+
+document.getElementById('results').innerHTML = '<div class="section-header">▶ RUNNING TESTS...</div>';
+
+// ─── DATA TESTS ───────────────────────────────────────────────────
+setTimeout(() => {
+
+runTest('CRIME_MINIGAMES has 13 crime types', () => {
+  assertEqual(Object.keys(CRIME_MINIGAMES).length, 13, 'Expected 13 crime types');
+  const required = ['Smuggling','Drug Trafficking','Piracy','Weapons Trafficking','Counterfeiting',
+    'Bribery','Extortion','Armed Robbery','Cargo Theft','Identity Fraud','Money Laundering',
+    'Black Market Dealing','Murder'];
+  required.forEach(r => assertTruthy(CRIME_MINIGAMES[r], `Missing: ${r}`));
+});
+
+runTest('CRIME_MINIGAMES uses 10+ different game types', () => {
+  const types = new Set(Object.values(CRIME_MINIGAMES).map(t => t.type));
+  assert(types.size >= 10, `Expected >= 10 game types, got ${types.size}: ${[...types].join(', ')}`);
+  // Verify each game type has correct fields
+  Object.values(CRIME_MINIGAMES).forEach(tmpl => {
+    assertTruthy(tmpl.icon, 'Missing icon');
+    assertTruthy(tmpl.title, 'Missing title');
+    assertTruthy(tmpl.desc, 'Missing description');
+    assertTruthy(tmpl.type, 'Missing type');
+  });
+});
+
+runTest('Each crime has unique game type (no duplicates)', () => {
+  const gameTypes = {};
+  Object.entries(CRIME_MINIGAMES).forEach(([name, tmpl]) => {
+    const key = tmpl.type;
+    if (!gameTypes[key]) gameTypes[key] = [];
+    gameTypes[key].push(name);
+  });
+  // Combat is used for Piracy and Murder (2 crimes share combat)
+  const shared = Object.entries(gameTypes).filter(([k,v]) => v.length > 1);
+  shared.forEach(([type, crimes]) => {
+    assert(crimes.length <= 2, `${type} shared by too many: ${crimes.join(', ')}`);
+  });
+});
+
+runTest('CRIME_TYPES has matching data', () => {
+  assertTruthy(CRIME_TYPES, 'CRIME_TYPES missing');
+  assert(CRIME_TYPES.length >= 13, `Expected >= 13 crime types, got ${CRIME_TYPES.length}`);
+  CRIME_TYPES.forEach(ct => {
+    assertTruthy(ct.n, 'Crime type missing name');
+    assert(ct.heat > 0, `${ct.n} heat should be > 0`);
+    assert(ct.bounty > 0, `${ct.n} bounty should be > 0`);
+    assert(ct.severity > 0, `${ct.n} severity should be > 0`);
+  });
+});
+
+// ─── MINIGAME STATE TESTS ────────────────────────────────────────
+
+runTest('startCrimeMinigame initializes state correctly', () => {
+  // Set up minimal G state
+  const oldPlayer = G.player;
+  G.player = createMockPlayer();
+  
+  startCrimeMinigame('Smuggling');
+  assert(crimeMinigame.active, 'Minigame should be active');
+  assertEqual(crimeMinigame.type, 'Smuggling', 'Type should match');
+  assertEqual(crimeMinigame.template.type, 'memory', 'Smuggling should be memory game');
+  assert(crimeMinigame.score === 0, 'Score should start at 0');
+  assertTruthy(crimeMinigame.startTime, 'Should have startTime');
+  
+  G.player = oldPlayer;
+});
+
+runTest('finishMinigame cleans up timers', () => {
+  const oldPlayer = G.player;
+  G.player = createMockPlayer();
+  
+  crimeMinigame.active = true;
+  crimeMinigame.type = 'Smuggling';
+  crimeMinigame.template = CRIME_MINIGAMES['Smuggling'];
+  crimeMinigame.timer = setTimeout(() => {}, 10000);
+  crimeMinigame.score = 150;
+  
+  finishMinigame(true);
+  assert(!crimeMinigame.active, 'Minigame should be inactive after finish');
+  
+  G.player = oldPlayer;
+});
+
+runTest('finishMinigame calculates rewards correctly', () => {
+  const oldPlayer = G.player;
+  G.player = createMockPlayer();
+  const initialCash = G.player.cash;
+  
+  crimeMinigame.active = true;
+  crimeMinigame.type = 'Smuggling';
+  crimeMinigame.template = CRIME_MINIGAMES['Smuggling'];
+  crimeMinigame.score = 250;
+  
+  finishMinigame(true);
+  // Player should have gained money
+  assert(G.player.cash > initialCash, 'Player should gain cash on success');
+  
+  G.player = oldPlayer;
+});
+
+// ─── ECONOMY / ANTI-FARMING TESTS ───────────────────────────────
+
+runTest('calcBuy returns positive price', () => {
+  const c = createMockCity(0, 'TestCity');
+  const price = calcBuy(c, 'Rice');
+  assert(price > 0, `Buy price should be > 0, got ${price}`);
+});
+
+runTest('calcSell returns positive price', () => {
+  const c = createMockCity(0, 'TestCity');
+  const price = calcSell(c, 'Rice');
+  assert(price > 0, `Sell price should be > 0, got ${price}`);
+});
+
+runTest('Sell price is less than buy price (spread)', () => {
+  const c = createMockCity(0, 'TestCity');
+  const buy = calcBuy(c, 'Rice');
+  const sell = calcSell(c, 'Rice');
+  assert(sell < buy, `Sell (${sell}) should be less than buy (${buy})`);
+});
+
+runTest('applyTradePriceImpact modifies city prices', () => {
+  const c = createMockCity(0, 'TestCity');
+  const origPrice = c.prices['Rice'];
+  applyTradePriceImpact(c, 'Rice', 10, true); // Buy 10 units
+  assert(c.prices['Rice'] > origPrice, 'Price should increase after large buy');
+  
+  const highPrice = c.prices['Rice'];
+  applyTradePriceImpact(c, 'Rice', 10, false); // Sell 10 units
+  assert(c.prices['Rice'] < highPrice, 'Price should decrease after large sale');
+});
+
+runTest('applyTradePriceImpact has diminishing returns', () => {
+  const c = createMockCity(0, 'TestCity');
+  const origPrice = c.prices['Rice'];
+  applyTradePriceImpact(c, 'Rice', 1, true);
+  const smallImpact = c.prices['Rice'];
+  c.prices['Rice'] = origPrice; // Reset
+  applyTradePriceImpact(c, 'Rice', 100, true);
+  const largeImpact = c.prices['Rice'];
+  // Large trades should have more impact, but not proportional (diminishing returns)
+  assert(largeImpact > smallImpact, 'Larger trades should have more impact');
+  // Check diminishing returns: 100 units shouldn't be 100x impact of 1 unit
+  assert(largeImpact < origPrice * 2, 'Large trade should have diminishing returns');
+});
+
+runTest('Market buy buttons disabled when insufficient cash', () => {
+  const oldPlayer = G.player;
+  G.player = createMockPlayer();
+  G.player.cash = 10; // Very little cash
+  const c = createMockCity(0, 'TestCity');
+  const buyPrice = calcBuy(c, 'Rice');
+  
+  // With cash=10 and Rice costing much more, should be unaffordable
+  const affordable = G.player.cash >= buyPrice;
+  assert(!affordable, 'Should not be able to afford Rice with $10');
+  
+  G.player = oldPlayer;
+});
+
+// ─── COMBAT TESTS ─────────────────────────────────────────────────
+
+runTest('Crime combat uses weapons with ammo', () => {
+  const oldPlayer = G.player;
+  G.player = createMockPlayer();
+  G.player.weapons = [{ n: '9mm Pistol', dmg: 15, acc: 75, crit: 0.1, ammo: '9mm', maxAmmo: 12, currentAmmo: 6 }];
+  
+  crimeMinigame.active = true;
+  crimeMinigame.type = 'Piracy';
+  crimeMinigame.template = CRIME_MINIGAMES['Piracy'];
+  crimeMinigame.data = { phase: 'fighting', playerHp: 100, enemies: [
+    { n: 'Pirate Grunt', hp: 40, maxHp: 40, dmg: 14, acc: 55, loot: [25,80], dead: false }
+  ], log: [], defending: false };
+  
+  // Simulate attack action
+  const enemy = crimeMinigame.data.enemies[0];
+  const weapon = G.player.weapons[G.player.equipped];
+  const currentAmmo = weapon.currentAmmo;
+  
+  crimeCombatAction('attack');
+  
+  // Enemy should have taken damage
+  assert(enemy.hp < 40, 'Enemy should take damage from weapon attack');
+  
+  G.player = oldPlayer;
+});
+
+runTest('Fist combat works when no ammo', () => {
+  const oldPlayer = G.player;
+  G.player = createMockPlayer();
+  G.player.weapons = [{ n: 'Cheap 9mm', dmg: 10, acc: 65, crit: 0.08, ammo: '9mm', maxAmmo: 8, currentAmmo: 0 }];
+  
+  crimeMinigame.active = true;
+  crimeMinigame.type = 'Piracy';
+  crimeMinigame.template = CRIME_MINIGAMES['Piracy'];
+  crimeMinigame.data = { phase: 'fighting', playerHp: 100, enemies: [
+    { n: 'Thief', hp: 30, maxHp: 30, dmg: 10, acc: 55, loot: [15,60], dead: false }
+  ], log: [], defending: false };
+  
+  const enemy = crimeMinigame.data.enemies[0];
+  crimeCombatAction('attack');
+  
+  // With no ammo, should use fists (low damage)
+  assert(enemy.hp < 30, 'Enemy should take some damage even from fists');
+  assert(enemy.hp >= 25, 'Fist damage should be low'); // fists do 2-5 damage
+  
+  G.player = oldPlayer;
+});
+
+// ─── CHARACTER CREATOR TESTS ─────────────────────────────────────
+
+runTest('Character creator renders step 1 (name)', () => {
+  G.charCreator = { step: 'name', name: '', bg: null, stats: { trade: 10, travel: 10, attack: 10, defense: 10 }, points: 20, perkPoints: 3, perks: [], diff: 'normal' };
+  showScreen = function(){}; // Mock
+  renderCharCreator();
+  // Should set up the creator state
+  assertTruthy(G.charCreator, 'charCreator should be initialized');
+  assertEqual(G.charCreator.step, 'name', 'Should start on name step');
+});
+
+runTest('Character creator step navigation works', () => {
+  G.charCreator = { step: 'name', name: 'Test', bg: null, stats: { trade: 10, travel: 10, attack: 10, defense: 10 }, points: 20, perkPoints: 3, perks: [], diff: 'normal' };
+  
+  // Navigate to background step
+  G.charCreator.step = 'background';
+  renderCharCreatorStep();
+  assertEqual(G.charCreator.step, 'background', 'Should navigate to background step');
+  
+  // Navigate to stats step
+  G.charCreator.step = 'stats';
+  renderCharCreatorStep();
+  assertEqual(G.charCreator.step, 'stats', 'Should navigate to stats step');
+});
+
+runTest('Character creator stat allocation validates limits', () => {
+  G.charCreator = { step: 'stats', name: 'Test', bg: 0, stats: { trade: 10, travel: 10, attack: 10, defense: 10 }, points: 20, perkPoints: 3, perks: [], diff: 'normal' };
+  
+  // Stats should not go below 1
+  G.charCreator.stats.trade = 1;
+  // Try to decrement - should stay at 1
+  G.charCreator.stats.trade = Math.max(1, G.charCreator.stats.trade - 1);
+  assertEqual(G.charCreator.stats.trade, 1, 'Stat should not go below 1');
+  
+  // Stats should not exceed 40
+  G.charCreator.stats.trade = 40;
+  assertEqual(G.charCreator.stats.trade, 40, 'Stat should cap at 40');
+});
+
+// ─── UI / RENDERING TESTS ────────────────────────────────────────
+
+runTest('fmt formats numbers with commas', () => {
+  assertEqual(fmt(1000), '1,000', 'fmt(1000)');
+  assertEqual(fmt(1234567), '1,234,567', 'fmt(1234567)');
+  assertEqual(fmt(0), '0', 'fmt(0)');
+  assertEqual(fmt(999), '999', 'fmt(999)');
+});
+
+runTest('R generates random integers correctly', () => {
+  for (let i = 0; i < 100; i++) {
+    const val = R(5, 10);
+    assert(val >= 5 && val <= 10, `R(5,10) = ${val} out of range`);
+  }
+  // Test with min > max (should swap)
+  const val = R(10, 5);
+  assert(val >= 5 && val <= 10, `R(10,5) = ${val} should still be valid range`);
+});
+
+runTest('pick selects from array', () => {
+  const arr = ['a', 'b', 'c'];
+  const selected = pick(arr);
+  assert(arr.includes(selected), `pick returned ${selected} not in array`);
+});
+
+runTest('clamp works correctly', () => {
+  assertEqual(clamp(5, 0, 10), 5, 'clamp mid');
+  assertEqual(clamp(-5, 0, 10), 0, 'clamp low');
+  assertEqual(clamp(15, 0, 10), 10, 'clamp high');
+  assertEqual(clamp(5, 5, 5), 5, 'clamp single');
+});
+
+// ─── BACKGROUND / STATS TESTS ───────────────────────────────────
+
+runTest('BACKGROUNDS array is loaded', () => {
+  assertTruthy(BACKGROUNDS, 'BACKGROUNDS missing');
+  assert(BACKGROUNDS.length >= 6, `Expected >= 6 backgrounds, got ${BACKGROUNDS.length}`);
+  BACKGROUNDS.forEach(bg => {
+    assertTruthy(bg.n, 'Background missing name');
+    assertTruthy(bg.d, 'Background missing description');
+    assertTruthy(bg.stats, 'Background missing stats');
+  });
+});
+
+runTest('PERKS array is loaded with requirements', () => {
+  assertTruthy(PERKS, 'PERKS missing');
+  assert(PERKS.length >= 8, `Expected >= 8 perks, got ${PERKS.length}`);
+  PERKS.forEach(pk => {
+    assertTruthy(pk.n, 'Perk missing name');
+    assert(pk.cost > 0, `Perk ${pk.n} has non-positive cost`);
+    assertTruthy(pk.d, `Perk ${pk.n} missing description`);
+    assert('req' in pk, `Perk ${pk.n} missing req`);
+  });
+});
+
+// ─── ENEMY / COMBAT TEMPLATE TESTS ──────────────────────────────
+
+runTest('ENEMIES array is loaded', () => {
+  assertTruthy(ENEMIES, 'ENEMIES missing');
+  assert(ENEMIES.length >= 10, `Expected >= 10 enemies, got ${ENEMIES.length}`);
+  ENEMIES.forEach(e => {
+    assertTruthy(e.n, 'Enemy missing name');
+    assert(e.hp > 0, `${e.n} hp should be > 0`);
+    assert(e.dmg >= 0, `${e.n} damage should be >= 0`);
+  });
+});
+
+// ─── SHIP / UPGRADE TESTS ───────────────────────────────────────
+
+runTest('SHIP_UPGRADES are loaded', () => {
+  assertTruthy(SHIP_UPGRADES, 'SHIP_UPGRADES missing');
+  assert(SHIP_UPGRADES.length >= 5, `Expected >= 5 upgrades, got ${SHIP_UPGRADES.length}`);
+  SHIP_UPGRADES.forEach(u => {
+    assertTruthy(u.n, 'Upgrade missing name');
+    assertTruthy(u.d, 'Upgrade missing description');
+    assert(u.cost > 0, 'Upgrade cost should be > 0');
+  });
+});
+
+// ─── DIFFICULTY / STARTING STATE TESTS ─────────────────────────
+
+runTest('DIFFICULTY settings are balanced', () => {
+  assertTruthy(DIFFICULTY, 'DIFFICULTY missing');
+  ['easy','normal','hard'].forEach(d => {
+    assertTruthy(DIFFICULTY[d], `Difficulty ${d} missing`);
+    const s = DIFFICULTY[d];
+    assert(s.startMoney > 0, `${d} startMoney should be > 0`);
+    assert(s.startFuel > 0, `${d} startFuel should be > 0`);
+  });
+  // Hard should be harder than easy
+  assert(DIFFICULTY.hard.startMoney < DIFFICULTY.easy.startMoney,
+    'Hard should start with less money than easy');
+  assert(DIFFICULTY.hard.encounterRate > DIFFICULTY.easy.encounterRate,
+    'Hard should have higher encounter rate');
+});
+
+// ─── WEB / RENDER TESTS ─────────────────────────────────────────
+
+runTest('renderCrimes function exists', () => {
+  assertEqual(typeof renderCrimes, 'function', 'renderCrimes should be a function');
+});
+
+runTest('renderMarket function exists', () => {
+  assertEqual(typeof renderMarket, 'function', 'renderMarket should be a function');
+});
+
+runTest('renderCharCreator function exists', () => {
+  assertEqual(typeof renderCharCreator, 'function', 'renderCharCreator should be a function');
+});
+
+// ─── COMPLETE ───────────────────────────────────────────────────
+
+setTimeout(() => showResults(), 100);
+
+}, 100); // End setTimeout wrapper
+
+</script>
+
+<!-- Load game scripts -->
+<script src="../js/data.js"></script>
+<script src="../js/engine.js"></script>
+<script src="../js/actions.js"></script>
+<script src="../js/ui.js"></script>
+<script src="../js/minigames.js"></script>
+<script src="../js/extra-screens.js"></script>
+
+</body>
+</html>

@@ -61,9 +61,9 @@ const WEAPONS=[
   {n:'9mm Pistol',dmg:15,acc:75,ammo:'9mm',mag:12,cost:600,crit:.1,desc:'Standard service pistol'},
   {n:'Desert Eagle',dmg:25,acc:70,ammo:'.45 ACP',mag:7,cost:1500,crit:.15,desc:'Chrome hand cannon'},
 ];
-const AMMO_TYPES=['9mm','.45 ACP','.44 Magnum'];
-const AMMO_PRICES={'9mm':450,'.45 ACP':580,'.44 Magnum':720};
-const AMMO_QTY={'9mm':8,'.45 ACP':6,'.44 Magnum':5};
+const AMMO_TYPES=['9mm','.45 ACP'];
+const AMMO_PRICES={'9mm':450,'.45 ACP':580};
+const AMMO_QTY={'9mm':8,'.45 ACP':6};
 
 const ENEMIES=[
   {n:'Drunk Sailor',hp:30,dmg:8,acc:45,arm:0,loot:[10,50],desc:'Belligerent with a bottle'},

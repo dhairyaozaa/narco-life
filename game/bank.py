@@ -65,10 +65,10 @@ class BankAccount:
         return True
 
     def apply_periodic_interest(self):
-        """Apply interest charges every 3-4 days. Savings and investments monthly."""
+        """Apply small interest charge every 3-4 days. Major penalties handled in player.advance_day()."""
         if self.debt > 0:
-            # Daily interest charge (scaled for 3-4 day period)
-            period_rate = self.interest_rate * 0.1  # ~10% of monthly rate per period
+            # Small base interest (1-2% per period) - actual 10-20% penalty handled in player.advance_day()
+            period_rate = self.interest_rate * 0.02
             interest = max(1, int(self.debt * period_rate))
             self.debt += interest
             # Recalculate rising interest rate

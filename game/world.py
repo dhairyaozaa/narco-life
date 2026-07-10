@@ -300,6 +300,12 @@ def update_prices(cities: List[City], world_event: bool = False, weekly: bool = 
             # Weekly: bigger price swings, rarity shifts
             if weekly:
                 change_pct += random.gauss(0, product.volatility * 0.15)
+                # Supply shock: occasionally a product becomes very scarce or plentiful
+                if random.random() < 0.08:
+                    shock = random.uniform(0.5, 2.0)
+                    new_price = int(price * shock)
+                    change_pct = (new_price - price) / max(1, price)
+                    print(f"  [SUPPLY SHOCK] {product.name} in {city.name}: {'SCARCE' if shock > 1.1 else 'SURPLUS'}")
 
             new_price = int(price * (1 + change_pct))
             bonus = city.production_bonuses.get(product.name, 1.0)
